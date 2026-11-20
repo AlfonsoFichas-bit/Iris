@@ -1,0 +1,240 @@
+/* Custom CSS for Iris WhatsApp Client */
+/* Granite-compatible styling */
+
+/* Avatar styles */
+.avatar-image {
+    background-color: transparent;
+}
+
+.avatar-picture {
+    border-radius: 50%;
+}
+
+.avatar-initials {
+    font-weight: 600;
+    font-size: 1.1em;
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.avatar-fallback {
+    color: @granite_fg_color;
+    opacity: 0.6;
+}
+
+.avatar-image.circular,
+.avatar-picture.circular {
+    border-radius: 50%;
+}
+
+/* Size variants */
+.avatar-image.avatar-small {
+    min-width: 32px;
+    min-height: 32px;
+}
+
+.avatar-image.avatar-medium {
+    min-width: 48px;
+    min-height: 48px;
+}
+
+.avatar-image.avatar-large {
+    min-width: 64px;
+    min-height: 64px;
+}
+
+.avatar-image.avatar-xlarge {
+    min-width: 80px;
+    min-height: 80px;
+}
+
+/* Chat list row */
+.chat-list-row {
+    transition: background-color 150ms ease;
+}
+
+.chat-list-row:hover {
+    background-color: alpha(@theme_selected_bg_color, 0.1);
+}
+
+.chat-list-row:selected {
+    background-color: @theme_selected_bg_color;
+}
+
+.chat-list-row.has-unread {
+    font-weight: 600;
+}
+
+.chat-name {
+    font-weight: 500;
+}
+
+.chat-preview {
+    font-size: 0.85em;
+}
+
+.chat-timestamp {
+    font-size: 0.75em;
+    margin-left: 8px;
+}
+
+/* Unread badge */
+.unread-badge {
+    background-color: @granite_accent_bg_color;
+    color: @granite_accent_fg_color;
+    border-radius: 10px;
+    padding: 2px 6px;
+    font-size: 0.7em;
+    font-weight: 600;
+    min-width: 20px;
+}
+
+.chat-list-row:selected .unread-badge {
+    background-color: @theme_selected_fg_color;
+    color: @theme_selected_bg_color;
+}
+
+/* Sidebar */
+.chat-sidebar {
+    background-color: @theme_bg_color;
+    border-right: 1px solid @borders;
+}
+
+.chat-search {
+    border-radius: 20px;
+    padding: 6px 12px;
+}
+
+/* Chat list scroll */
+.chat-list-scroll {
+    min-width: 320px;
+}
+
+/* Conversation window */
+.conversation-avatar {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.conversation-name {
+    font-weight: 600;
+}
+
+.conversation-status {
+    font-size: 0.85em;
+}
+
+.typing-indicator {
+    font-style: italic;
+    color: @granite_accent_color;
+}
+
+/* Messages container */
+.messages-container {
+    background-color: @theme_bg_color;
+}
+
+.message-list {
+    background-color: transparent;
+}
+
+.message-bubble {
+    border-radius: 12px;
+    padding: 8px 12px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.message-incoming {
+    background-color: @theme_base_color;
+    border-bottom-left-radius: 4px;
+}
+
+.message-outgoing {
+    background-color: @granite_accent_bg_color;
+    color: @granite_accent_fg_color;
+    border-bottom-right-radius: 4px;
+}
+
+.message-time {
+    font-size: 0.65em;
+    margin-top: 2px;
+    opacity: 0.7;
+}
+
+/* Composer */
+.composer-container {
+    background-color: @theme_bg_color;
+    border-top: 1px solid @borders;
+    padding: 8px 12px;
+}
+
+.composer-entry {
+    border-radius: 20px;
+    padding: 8px 16px;
+    background-color: @theme_base_color;
+}
+
+.composer-entry:focus {
+    box-shadow: 0 0 0 2px alpha(@granite_accent_color, 0.3);
+}
+
+/* Header bar */
+headerbar {
+    background-color: @headerbar_bg_color;
+    border-bottom: 1px solid @borders;
+}
+
+headerbar .title-3 {
+    font-weight: 600;
+}
+
+headerbar button.flat {
+    padding: 6px;
+    border-radius: 50%;
+}
+
+headerbar button.flat:hover {
+    background-color: alpha(@theme_fg_color, 0.1);
+}
+
+/* Scrollbar styling */
+scrollbar {
+    margin: 4px;
+}
+
+scrollbar slider {
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 4px;
+    background-color: alpha(@theme_fg_color, 0.3);
+    border: none;
+}
+
+scrollbar slider:hover {
+    background-color: alpha(@theme_fg_color, 0.5);
+}
+
+scrollbar trough {
+    background-color: transparent;
+    border-radius: 4px;
+}
+
+/* Toast styling */
+.toast {
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* Selection */
+selection {
+    background-color: @theme_selected_bg_color;
+    color: @theme_selected_fg_color;
+}
+
+/* Focus */
+:focus {
+    outline: none;
+}
+
+:focus-visible {
+    box-shadow: 0 0 0 2px @granite_accent_color;
+}

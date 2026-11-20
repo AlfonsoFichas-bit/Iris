@@ -1,0 +1,49 @@
+# Air configuration for hot reloading
+# Install: go install github.com/cosmtrek/air@latest
+# Run: air -c .air.toml
+
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  # Build command
+  cmd = "go build -o ./tmp/iris-backend ."
+  # Binary name
+  bin = "tmp/iris-backend"
+  # Customize binary name
+  full_bin = "APP_ENV=dev ./tmp/iris-backend"
+  # Watch these extensions
+  include_ext = ["go", "tpl", "tmpl", "html"]
+  # Ignore these files
+  exclude_dir = ["vendor", "tmp", "mocks", "testdata"]
+  # Watch these directories
+  include_dir = ["."]
+  # Exclude files
+  exclude_file = []
+  # Exclude unchanged
+  exclude_unchanged = true
+  # Follow symlinks
+  follow_symlink = true
+  # Build delay
+  delay = 1000
+  # Stop on error
+  stop_on_error = true
+  # Send interrupt signal
+  send_interrupt = false
+  # Kill delay
+  kill_delay = 500
+
+[color]
+  # Customize colors
+  main = "magenta"
+  watcher = "cyan"
+  build = "yellow"
+  runner = "green"
+
+[log]
+  # Show log time
+  time = true
+
+[misc]
+  # Clean tmp on exit
+  clean_on_exit = true

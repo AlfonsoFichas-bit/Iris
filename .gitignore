@@ -1,0 +1,117 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# --- Go specific ---
+/go.sum
+/go.mod.lock
+*.mod
+*.sum
+
+.github
+# Go binaries
+/.git/
+/bin/
+
+# Go cache
+~/go/
+/root/go/
+
+# vendor directory - ignored for Go modules (local vendor)
+# Si usas go mod vendor locally, ignora este directorio
+backend/vendor/
+# vendor/  <- This is typically checked in for projects using Go modules
+
+# Build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.o
+*.a
+
+# Test coverage
+*.cov
+coverage.out
+*.coverprofile
+
+# --- IDE and Editor specific ---
+.zed
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# JetBrains IDEs
+.idea/
+*.iws
+*.iml
+*.ipk
+
+# Neovim/Vi
+*.swp
+[Ll]ocal/[Vv]im[^/]*
+[Ll]ocal/[Nn]vim[^/]*
+
+# --- Operating System specific ---
+# macOS
+.DS_Store
+.AppleDouble
+.LM_Cache
+# Desktop.ini
+# Thumbs.db
+
+# Linux
+*.swp
+*.swo
+*~
+
+# --- WhatsApp Client specific ---
+# Session data and credentials
+*.session
+credentials.json
+config.json
+*.key
+*.pem
+
+# Flatpak builder
+.flatpak-builder/
+
+# --- Vala/GTK specific ---
+# Compiled Vala files
+*.c
+*.o
+
+# Build output
+/build/
+/dist/
+
+# --- meson build artifacts ---
+build/
+deps/
+
+# --- Log files ---
+*.log
+
+# --- Environment variables ---
+.env
+
+# --- Docker ---
+.dockerignore
+
+# --- Package manager ---
+/.pnpm.*
+/.yarn.*
+/package-lock.json
+/yarn-error.log
+
+# --- nuget ---
+/packages/
+/*.targets
+/*.props
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+
+# skills
+.agents
+openspec

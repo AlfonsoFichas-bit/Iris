@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=com.iris.App.Backend
+Exec=/app/bin/vala-whatsapp-backend

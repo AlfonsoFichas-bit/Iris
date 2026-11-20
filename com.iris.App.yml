@@ -1,0 +1,51 @@
+app-id: com.iris.App
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.golang
+command: iris
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=com.iris.App.Backend
+  - --persist=.local/share/iris
+  - --filesystem=home/.local/share/iris/avatars:create
+  - --filesystem=xdg-download
+modules:
+  - name: backend
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/golang/bin
+    build-commands:
+      - cd backend && go build -mod=vendor -o /app/bin/vala-whatsapp-backend .
+    sources:
+      - type: dir
+        path: .
+  - name: granite
+    buildsystem: simple
+    build-commands:
+      - tar -xzf granite-host.tar.gz -C /app
+      - cp -a /app/lib/x86_64-linux-gnu/* /app/lib/ 2>/dev/null || true
+    sources:
+      - type: file
+        path: granite-host.tar.gz
+  - name: frontend
+    buildsystem: meson
+    build-options:
+      env:
+        PKG_CONFIG_PATH: /app/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig
+    sources:
+      - type: dir
+        path: frontend
+  - name: fix-dbus-service
+    buildsystem: simple
+    build-commands:
+      - sed -i 's#Exec=/usr/bin/vala-whatsapp-backend#Exec=/app/bin/vala-whatsapp-backend#' /app/share/dbus-1/services/com.iris.App.Backend.service
+    sources:
+      - type: file
+        path: com.iris.App.yml
