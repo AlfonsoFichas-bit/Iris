@@ -27,5 +27,6 @@ executable('iris',
 
 install_data('data/com.iris.App.desktop', install_dir: get_option('datadir') / 'applications')
 install_data('data/com.iris.App.svg', install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps')
+install_data('data/send.svg', install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps', rename: 'com.iris.App.send-symbolic.svg')
 install_data('data/com.iris.App.Backend.service', install_dir: get_option('datadir') / 'dbus-1/services')
 install_data('data/gtk/custom.css', install_dir: get_option('datadir') / 'iris/gtk')

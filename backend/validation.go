@@ -86,10 +86,8 @@ func ValidateMediaPath(path string, dataDir string) error {
 	allowedDirs := []string{
 		filepath.Join(dataDir, "media"),
 		os.TempDir(),
-		filepath.Join(homeDir, "Pictures"),
-		filepath.Join(homeDir, "Videos"),
-		filepath.Join(homeDir, "Downloads"),
-		filepath.Join(homeDir, "Documents"),
+		"/tmp",
+		homeDir,
 	}
 
 	// Check if the file is within allowed directories

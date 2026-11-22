@@ -9,11 +9,11 @@ import (
 )
 
 type Chat struct {
-	JID      string `json:"jid"`
-	Name     string `json:"name"`
-	LastTS   int64  `json:"last_ts"`
-	Unread   int    `json:"unread"`
-	IsGroup  bool   `json:"is_group"`
+	JID     string `json:"jid"`
+	Name    string `json:"name"`
+	LastTS  int64  `json:"last_ts"`
+	Unread  int    `json:"unread"`
+	IsGroup bool   `json:"is_group"`
 }
 
 type Message struct {
@@ -176,8 +176,6 @@ func (s *AppStore) Close() {
 		s.db.Close()
 	}
 }
-
-
 
 // UpsertContact guarda o actualiza un contacto
 func (s *AppStore) UpsertContact(c Contact) error {

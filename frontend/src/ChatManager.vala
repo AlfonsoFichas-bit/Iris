@@ -131,6 +131,7 @@ public class ChatManager : GLib.Object {
 
     public void register_chat_row(ChatListRow row) {
         string jid = row.get_chat_jid();
+        if (jid == null || jid == "") return;
         if (!chat_rows.contains(jid)) {
             chat_rows[jid] = new GLib.List<ChatListRow>();
         }
@@ -139,6 +140,7 @@ public class ChatManager : GLib.Object {
 
     public void unregister_chat_row(ChatListRow row) {
         string jid = row.get_chat_jid();
+        if (jid == null || jid == "") return;
         if (chat_rows.contains(jid)) {
             chat_rows[jid].remove(row);
             if (chat_rows[jid].length() == 0) {

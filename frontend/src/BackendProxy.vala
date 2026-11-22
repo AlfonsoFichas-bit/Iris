@@ -11,6 +11,7 @@ public interface BackendIface : Object {
     public abstract string get_chats () throws GLib.Error;
     public abstract string get_messages (string chat_jid, int limit, string before) throws GLib.Error;
     public abstract string send_message (string chat_jid, string text, string reply_to) throws GLib.Error;
+    public abstract string send_media (string chat_jid, string path, string caption, string media_type) throws GLib.Error;
     public abstract void mark_read (string chat_jid, string[] ids) throws GLib.Error;
     public abstract string get_profile_picture (string jid) throws GLib.Error;
 }
@@ -55,6 +56,11 @@ public class BackendProxy : Object {
     public string ping () throws GLib.Error {
         if (proxy == null) throw new IOError.FAILED ("no proxy");
         return proxy.ping ();
+    }
+
+    public string send_media (string chat_jid, string path, string caption, string media_type) throws GLib.Error {
+        if (proxy == null) throw new IOError.FAILED ("no proxy");
+        return proxy.send_media (chat_jid, path, caption, media_type);
     }
 
     public string get_state () throws GLib.Error {

@@ -16,11 +16,12 @@ public class MainWindow : Gtk.ApplicationWindow {
     private Gtk.Label status_label;
     private Gtk.ListBox chat_list;
     private Gtk.SearchEntry search_entry;
-    private string search_query = "";
+    private string search_query;
     private ConversationWindow? conversation_window;
     private Gtk.ScrolledWindow chat_scroll;
-    private string current_chat_jid = "";
-    private int64 unread_total = 0;
+    private Gtk.Paned chat_paned;
+    private string current_chat_jid;
+    private int64 unread_total;
 
     public MainWindow (Gtk.Application app) {
         GLib.Object (application: app, title: "Iris", default_width: 900, default_height: 600);
@@ -71,8 +72,9 @@ public class MainWindow : Gtk.ApplicationWindow {
         login_box.append (qr_picture);
         stack.add_named (login_box, "login");
 
-        // Chat view (sidebar + conversation)
-        var chat_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        // Chat view (sidebar + conversation) - using Paned for resizable sidebar
+        chat_paned = new Gtk.Paned(Gtk.Orientation.HORIZONTAL);
+        chat_paned.set_wide_handle(true);
 
         // Sidebar with chat list
         var sidebar = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
@@ -133,11 +135,10 @@ public class MainWindow : Gtk.ApplicationWindow {
         chat_scroll.set_child (chat_list);
         sidebar.append (chat_scroll);
 
-        chat_box.append(sidebar);
-
-        // Separator
-        var separator = new Gtk.Separator(Gtk.Orientation.VERTICAL);
-        chat_box.append(separator);
+        // Add sidebar as start child of paned
+        chat_paned.set_start_child(sidebar);
+        // Set sidebar to not shrink below its minimum size
+        sidebar.set_vexpand(true);
 
         // Conversation view (initially empty placeholder)
         var conversation_placeholder = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
@@ -153,8 +154,12 @@ public class MainWindow : Gtk.ApplicationWindow {
         placeholder_label.set_hexpand(true);
         conversation_placeholder.append(placeholder_label);
 
-        chat_box.append(conversation_placeholder);
-        stack.add_named(chat_box, "chat");
+        // Add conversation placeholder as end child of paned
+        chat_paned.set_end_child(conversation_placeholder);
+        conversation_placeholder.set_hexpand(true);
+        conversation_placeholder.set_vexpand(true);
+
+        stack.add_named(chat_paned, "chat");
 
         set_child(stack);
         stack.set_visible_child_name("login");
@@ -222,7 +227,10 @@ public class MainWindow : Gtk.ApplicationWindow {
         chat_list.invalidate_filter();
     }
 
-    private string extract_digits(string text) {
+    private string extract_digits(string? text) {
+        if (text == null || text == "") {
+            return "";
+        }
         var sb = new StringBuilder();
         for (int i = 0; i < text.length; i++) {
             char c = text[i];
@@ -246,13 +254,13 @@ public class MainWindow : Gtk.ApplicationWindow {
         var info = chat_row.get_chat_info();
 
         // 1. Coincidencia por texto estándar (Nombre, JID o último mensaje)
-        if (info.name.casefold().contains(search_query)) {
+        if (info.name != null && info.name != "" && info.name.casefold().contains(search_query)) {
             return true;
         }
-        if (info.jid.casefold().contains(search_query)) {
+        if (info.jid != null && info.jid != "" && info.jid.casefold().contains(search_query)) {
             return true;
         }
-        if (info.last_msg_text != null && info.last_msg_text.casefold().contains(search_query)) {
+        if (info.last_msg_text != null && info.last_msg_text != "" && info.last_msg_text.casefold().contains(search_query)) {
             return true;
         }
 
@@ -260,17 +268,21 @@ public class MainWindow : Gtk.ApplicationWindow {
         string query_digits = extract_digits(search_query);
         if (query_digits.length >= 3) {
             // Extraer dígitos de la parte del teléfono del JID
-            int at_idx = info.jid.index_of("@");
-            string jid_num = at_idx > 0 ? info.jid.substring(0, at_idx) : info.jid;
-            string jid_digits = extract_digits(jid_num);
-            if (jid_digits.contains(query_digits)) {
-                return true;
+            if (info.jid != null && info.jid != "") {
+                int at_idx = info.jid.index_of("@");
+                string jid_num = at_idx > 0 ? info.jid.substring(0, at_idx) : info.jid;
+                string jid_digits = extract_digits(jid_num);
+                if (jid_digits.contains(query_digits)) {
+                    return true;
+                }
             }
 
             // También comparar con dígitos en el nombre del contacto
-            string name_digits = extract_digits(info.name);
-            if (name_digits.contains(query_digits)) {
-                return true;
+            if (info.name != null && info.name != "") {
+                string name_digits = extract_digits(info.name);
+                if (name_digits.contains(query_digits)) {
+                    return true;
+                }
             }
         }
 
@@ -348,15 +360,12 @@ public class MainWindow : Gtk.ApplicationWindow {
             conversation_window = new ConversationWindow(backend);
             conversation_window.message_sent.connect(on_conversation_message_sent);
             conversation_window.chat_closed.connect(on_conversation_closed);
-            
-            // Replace placeholder with conversation window
-            var chat_box = stack.get_child_by_name("chat") as Gtk.Box;
-            if (chat_box != null) {
-                var placeholder = chat_box.get_last_child();
-                if (placeholder != null) {
-                    chat_box.remove(placeholder);
-                }
-                chat_box.append(conversation_window);
+
+            // Replace placeholder with conversation window in paned
+            if (chat_paned != null) {
+                chat_paned.set_end_child(conversation_window);
+                conversation_window.set_hexpand(true);
+                conversation_window.set_vexpand(true);
             }
         }
 
@@ -426,9 +435,22 @@ public class MainWindow : Gtk.ApplicationWindow {
 
     private void clear_conversation() {
         if (conversation_window != null) {
-            var chat_box = stack.get_child_by_name("chat") as Gtk.Box;
-            if (chat_box != null) {
-                chat_box.remove(conversation_window);
+            if (chat_paned != null) {
+                // Restore placeholder
+                var conversation_placeholder = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
+                conversation_placeholder.set_hexpand(true);
+                conversation_placeholder.set_vexpand(true);
+
+                var placeholder_label = new Gtk.Label("Selecciona un chat para empezar");
+                placeholder_label.add_css_class("title-3");
+                placeholder_label.add_css_class("dim-label");
+                placeholder_label.set_valign(Gtk.Align.CENTER);
+                placeholder_label.set_halign(Gtk.Align.CENTER);
+                placeholder_label.set_vexpand(true);
+                placeholder_label.set_hexpand(true);
+                conversation_placeholder.append(placeholder_label);
+
+                chat_paned.set_end_child(conversation_placeholder);
             }
             conversation_window = null;
         }

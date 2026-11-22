@@ -1,5 +1,5 @@
 /* Custom CSS for Iris WhatsApp Client */
-/* Granite-compatible styling */
+/* Granite-compatible styling - follows system light/dark theme */
 
 /* Avatar styles */
 .avatar-image {
@@ -25,6 +25,11 @@
 .avatar-image.circular,
 .avatar-picture.circular {
     border-radius: 50%;
+}
+
+/* Use semantic colors for overlays and shadows that adapt to theme */
+.conversation-avatar {
+    box-shadow: 0 2px 8px alpha(@theme_fg_color, 0.15);
 }
 
 /* Size variants */
@@ -54,11 +59,12 @@
 }
 
 .chat-list-row:hover {
-    background-color: alpha(@theme_selected_bg_color, 0.1);
+    background-color: alpha(@theme_selected_bg_color, 0.12);
 }
 
 .chat-list-row:selected {
     background-color: @theme_selected_bg_color;
+    color: @theme_selected_fg_color;
 }
 
 .chat-list-row.has-unread {
@@ -140,7 +146,7 @@
 .message-bubble {
     border-radius: 12px;
     padding: 8px 12px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 2px alpha(@theme_fg_color, 0.1);
 }
 
 .message-incoming {
@@ -160,7 +166,24 @@
     opacity: 0.7;
 }
 
+/* Rich Media & Stickers */
+.media-picture {
+    border-radius: 12px;
+}
+
+.media-picture-sticker {
+    background-color: transparent;
+    border-radius: 0;
+}
+
 /* Composer */
+.attachment-preview {
+    background-color: alpha(@theme_selected_bg_color, 0.12);
+    border-radius: 8px;
+    padding: 4px 10px;
+    margin-bottom: 2px;
+}
+
 .composer-container {
     background-color: @theme_bg_color;
     border-top: 1px solid @borders;
@@ -177,26 +200,39 @@
     box-shadow: 0 0 0 2px alpha(@granite_accent_color, 0.3);
 }
 
+/* Ensure proper text colors in all themes */
+.dim-label {
+    color: @theme_fg_color;
+    opacity: 0.6;
+}
+
 /* Header bar */
 headerbar {
     background-color: @headerbar_bg_color;
     border-bottom: 1px solid @borders;
+    color: @headerbar_fg_color;
 }
 
 headerbar .title-3 {
     font-weight: 600;
+    color: @headerbar_fg_color;
 }
 
 headerbar button.flat {
     padding: 6px;
     border-radius: 50%;
+    color: @headerbar_fg_color;
 }
 
 headerbar button.flat:hover {
-    background-color: alpha(@theme_fg_color, 0.1);
+    background-color: alpha(@headerbar_fg_color, 0.1);
 }
 
 /* Scrollbar styling */
+scrollbar {
+    margin: 4px;
+}
+
 scrollbar {
     margin: 4px;
 }
@@ -218,6 +254,14 @@ scrollbar trough {
     border-radius: 4px;
 }
 
+/* Toast styling - adapt to theme */
+.toast {
+    border-radius: 8px;
+    box-shadow: 0 4px 12px alpha(@theme_fg_color, 0.2);
+    background-color: @theme_base_color;
+    color: @theme_fg_color;
+}
+
 /* Toast styling */
 .toast {
     border-radius: 8px;
@@ -237,4 +281,34 @@ selection {
 
 :focus-visible {
     box-shadow: 0 0 0 2px @granite_accent_color;
+}
+
+/* Ensure all text uses semantic colors */
+* {
+    /* Inherit text color from theme */
+    color: inherit;
+}
+
+/* Links and buttons should use accent color */
+.link-button,
+button.link {
+    color: @granite_accent_color;
+}
+
+.link-button:hover,
+button.link:hover {
+    color: @granite_accent_color;
+    text-decoration: underline;
+}
+
+/* Media picture styling */
+.media-picture {
+    border-radius: 12px;
+    box-shadow: 0 2px 6px alpha(@theme_fg_color, 0.15);
+}
+
+.media-picture-sticker {
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
 }

@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -165,30 +167,67 @@ func (w *WhatsApp) SendMessage(chatJID, text, replyTo string) (string, error) {
 }
 
 func (w *WhatsApp) SendMedia(chatJID, path, caption, mediaType string) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
+	// Validate media path
+	if err := ValidateMediaPath(path, w.dataDir); err != nil {
+		return "", err
+	}
+	// Validate media type
+	if err := ValidateMediaType(mediaType); err != nil {
 		return "", err
 	}
 	jid, err := types.ParseJID(chatJID)
 	if err != nil {
 		return "", err
 	}
-	uploadResp, err := w.client.Upload(context.Background(), data, whatsmeow.MediaImage)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	msg := &waE2E.Message{
-		ImageMessage: &waE2E.ImageMessage{
-			URL:           proto.String(uploadResp.URL),
-			DirectPath:    proto.String(uploadResp.DirectPath),
-			MediaKey:      uploadResp.MediaKey,
-			FileEncSHA256: uploadResp.FileEncSHA256,
-			FileSHA256:    uploadResp.FileSHA256,
-			FileLength:    proto.Uint64(uint64(len(data))),
-			Mimetype:      proto.String("image/jpeg"),
-			Caption:       proto.String(caption),
-		},
+
+	mime := http.DetectContentType(data)
+
+	var msg *waE2E.Message
+
+	switch mediaType {
+	case "image":
+		uploadResp, err := w.client.Upload(context.Background(), data, whatsmeow.MediaImage)
+		if err != nil {
+			return "", err
+		}
+		msg = &waE2E.Message{
+			ImageMessage: &waE2E.ImageMessage{
+				URL:           proto.String(uploadResp.URL),
+				DirectPath:    proto.String(uploadResp.DirectPath),
+				MediaKey:      uploadResp.MediaKey,
+				FileEncSHA256: uploadResp.FileEncSHA256,
+				FileSHA256:    uploadResp.FileSHA256,
+				FileLength:    proto.Uint64(uint64(len(data))),
+				Mimetype:      proto.String(mime),
+				Caption:       proto.String(caption),
+			},
+		}
+	case "sticker":
+		uploadResp, err := w.client.Upload(context.Background(), data, whatsmeow.MediaImage)
+		if err != nil {
+			return "", err
+		}
+		stickerMime := "image/webp"
+		msg = &waE2E.Message{
+			StickerMessage: &waE2E.StickerMessage{
+				URL:           proto.String(uploadResp.URL),
+				DirectPath:    proto.String(uploadResp.DirectPath),
+				MediaKey:      uploadResp.MediaKey,
+				FileEncSHA256: uploadResp.FileEncSHA256,
+				FileSHA256:    uploadResp.FileSHA256,
+				FileLength:    proto.Uint64(uint64(len(data))),
+				Mimetype:      proto.String(stickerMime),
+			},
+		}
+		mime = stickerMime
+	default:
+		return "", fmt.Errorf("unsupported media type: %s", mediaType)
 	}
+
 	resp, err := w.client.SendMessage(context.Background(), jid, msg, whatsmeow.SendRequestExtra{})
 	if err != nil {
 		return "", err
@@ -200,6 +239,7 @@ func (w *WhatsApp) SendMedia(chatJID, path, caption, mediaType string) (string, 
 		Timestamp: resp.Timestamp.Unix(),
 		Text:      caption,
 		MediaPath: path,
+		MediaMime: mime,
 		IsFromMe:  true,
 	}
 	_ = w.appStore.InsertMessage(m)
@@ -209,6 +249,7 @@ func (w *WhatsApp) SendMedia(chatJID, path, caption, mediaType string) (string, 
 	}
 	return string(resp.ID), nil
 }
+
 
 func (w *WhatsApp) MarkRead(chatJID string, ids []string) error {
 	jid, err := types.ParseJID(chatJID)
@@ -314,6 +355,17 @@ func (w *WhatsApp) eventHandler(evt any) {
 				} else if mediaMime == "image/png" {
 					ext = ".png"
 				}
+				mediaPath = filepath.Join(w.dataDir, "media", string(v.Info.ID)+ext)
+				_ = os.MkdirAll(filepath.Dir(mediaPath), 0700)
+				_ = os.WriteFile(mediaPath, data, 0600)
+			}
+		}
+		// try download sticker
+		if str := v.Message.GetStickerMessage(); str != nil {
+			data, err := w.client.Download(context.Background(), str)
+			if err == nil {
+				mediaMime = str.GetMimetype()
+				ext := ".webp"
 				mediaPath = filepath.Join(w.dataDir, "media", string(v.Info.ID)+ext)
 				_ = os.MkdirAll(filepath.Dir(mediaPath), 0700)
 				_ = os.WriteFile(mediaPath, data, 0600)
