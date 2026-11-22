@@ -24,10 +24,12 @@ help:
 	@echo "  make build-backend     - Build Go backend binary"
 	@echo "  make build-frontend    - Build Vala frontend with meson"
 	@echo "  make build             - Build everything"
+	@echo "  make build-flatpak     - Build and install Flatpak bundle"
 	@echo ""
 	@echo "Development:"
 	@echo "  make run-backend       - Run backend in development mode"
 	@echo "  make run-frontend      - Run frontend from build directory"
+	@echo "  make run-flatpak       - Run installed Flatpak app"
 	@echo "  make dev               - Run both backend and frontend"
 	@echo ""
 	@echo "Maintenance:"
@@ -113,6 +115,10 @@ build-debug:
 	cd frontend && meson setup builddir-debug --buildtype=debug
 	cd frontend && meson compile -C builddir-debug
 
+build-flatpak:
+	@echo "Building and installing Flatpak..."
+	flatpak run org.flatpak.Builder --user --install --force-clean builddir com.iris.App.yml
+
 # =============================================================================
 # DEVELOPMENT
 # =============================================================================
@@ -126,6 +132,10 @@ run-backend: build-backend
 run-frontend: build-frontend
 	@echo "Starting frontend..."
 	cd frontend && ./builddir/iris
+
+run-flatpak:
+	@echo "Starting Flatpak..."
+	flatpak run com.iris.App
 
 dev: build
 	@echo "Starting development environment..."

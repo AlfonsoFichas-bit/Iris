@@ -14,6 +14,7 @@ public class ChatManager : GLib.Object {
     private bool is_loading = false;
     private bool avatar_worker_running = false;
     private GLib.Queue<string> avatar_queue;
+    private uint reload_timeout_id = 0;
 
     public signal void chats_loaded(GLib.List<ChatInfo?> chats);
     public signal void chat_updated(ChatInfo chat);
@@ -276,6 +277,9 @@ public class ChatManager : GLib.Object {
                         row.update_last_message(msg.text, msg.timestamp);
                     }
                 }
+            } else {
+                // Completely new chat, schedule a debounced reload
+                schedule_reload_chats();
             }
 
             message_received(msg);
@@ -284,9 +288,20 @@ public class ChatManager : GLib.Object {
         }
     }
 
+    private void schedule_reload_chats() {
+        if (reload_timeout_id != 0) {
+            GLib.Source.remove(reload_timeout_id);
+        }
+        reload_timeout_id = GLib.Timeout.add(500, () => {
+            reload_timeout_id = 0;
+            load_chats();
+            return false;
+        });
+    }
+
     private void on_chat_updated(string payload) {
-        // Reload chats to get updated info
-        load_chats();
+        // Debounce reload to prevent thrashing on bursts
+        schedule_reload_chats();
     }
 
     private void on_state_changed(string payload) {

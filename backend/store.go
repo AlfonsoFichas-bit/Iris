@@ -72,6 +72,12 @@ func (s *AppStore) migrate() error {
 			updated_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
 		);`,
 		`CREATE INDEX IF NOT EXISTS idx_contacts_name ON contacts(name);`,
+		`CREATE INDEX IF NOT EXISTS idx_messages_chat_ts ON messages(chat_jid, timestamp DESC);`,
+		`CREATE INDEX IF NOT EXISTS idx_chats_last_ts ON chats(last_ts DESC);`,
+		`UPDATE chats
+		SET last_ts = (SELECT MAX(timestamp) FROM messages WHERE messages.chat_jid = chats.jid)
+		WHERE (last_ts IS NULL OR last_ts = 0)
+		  AND EXISTS (SELECT 1 FROM messages WHERE messages.chat_jid = chats.jid);`,
 		`CREATE TRIGGER IF NOT EXISTS trg_contacts_updated
 		AFTER UPDATE ON contacts
 		BEGIN
@@ -95,15 +101,39 @@ func (s *AppStore) migrate() error {
 
 func (s *AppStore) UpsertChat(c Chat) error {
 	_, err := s.db.Exec(`INSERT INTO chats (jid,name,last_ts,unread,is_group) VALUES (?,?,?,?,?)
-		ON CONFLICT(jid) DO UPDATE SET name=excluded.name,last_ts=excluded.last_ts,unread=excluded.unread,is_group=excluded.is_group`,
+		ON CONFLICT(jid) DO UPDATE SET
+		    name = CASE WHEN excluded.name != '' AND (chats.is_group = 0 OR chats.name = '' OR chats.name IS NULL) THEN excluded.name ELSE chats.name END,
+		    last_ts = CASE WHEN excluded.last_ts > COALESCE(chats.last_ts, 0) THEN excluded.last_ts ELSE chats.last_ts END,
+		    unread = excluded.unread,
+		    is_group = CASE WHEN chats.is_group = 1 THEN 1 ELSE excluded.is_group END`,
 		c.JID, c.Name, c.LastTS, c.Unread, boolToInt(c.IsGroup))
+	return err
+}
+
+func (s *AppStore) TouchChat(jid, name string, timestamp int64, incrementUnread bool, isGroup bool) error {
+	unreadInc := 0
+	if incrementUnread {
+		unreadInc = 1
+	}
+	_, err := s.db.Exec(`INSERT INTO chats (jid,name,last_ts,unread,is_group) VALUES (?,?,?,?,?)
+		ON CONFLICT(jid) DO UPDATE SET
+		    name = CASE WHEN excluded.name != '' AND (chats.is_group = 0 OR chats.name = '' OR chats.name IS NULL) THEN excluded.name ELSE chats.name END,
+		    last_ts = CASE WHEN excluded.last_ts > COALESCE(chats.last_ts, 0) THEN excluded.last_ts ELSE chats.last_ts END,
+		    unread = chats.unread + ?,
+		    is_group = CASE WHEN chats.is_group = 1 THEN 1 ELSE excluded.is_group END`,
+		jid, name, timestamp, unreadInc, boolToInt(isGroup), unreadInc)
 	return err
 }
 
 func (s *AppStore) InsertMessage(m Message) error {
 	_, err := s.db.Exec(`INSERT OR IGNORE INTO messages (id,chat_jid,sender,timestamp,text,media_path,media_mime,is_from_me) VALUES (?,?,?,?,?,?,?,?)`,
 		m.ID, m.ChatJID, m.Sender, m.Timestamp, m.Text, m.MediaPath, m.MediaMime, boolToInt(m.IsFromMe))
-	return err
+	if err != nil {
+		return err
+	}
+	_, _ = s.db.Exec(`UPDATE chats SET last_ts = CASE WHEN ? > COALESCE(last_ts, 0) THEN ? ELSE last_ts END WHERE jid = ?`,
+		m.Timestamp, m.Timestamp, m.ChatJID)
+	return nil
 }
 
 func (s *AppStore) GetChats() ([]Chat, error) {
@@ -157,6 +187,40 @@ func (s *AppStore) GetChatsJSON() (string, error) {
 	}
 	out, _ := json.Marshal(chats)
 	return string(out), nil
+}
+
+func (s *AppStore) GetChatsExtended() ([]ChatInfoExtended, error) {
+	query := `
+		SELECT c.jid,
+		       CASE WHEN c.name != '' THEN c.name ELSE COALESCE(ct.name, '') END as name,
+		       COALESCE(c.last_ts, 0) as last_ts,
+		       c.unread,
+		       c.is_group,
+		       COALESCE(ct.avatar_path, '') as avatar_path,
+		       COALESCE((SELECT text FROM messages WHERE chat_jid=c.jid ORDER BY timestamp DESC LIMIT 1), '') as last_msg_text
+		FROM chats c
+		LEFT JOIN contacts ct ON ct.jid = c.jid
+		ORDER BY c.last_ts DESC`
+	rows, err := s.db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var chats []ChatInfoExtended
+	for rows.Next() {
+		var c ChatInfoExtended
+		var isGroup int
+		if err := rows.Scan(&c.JID, &c.Name, &c.LastTS, &c.Unread, &isGroup, &c.AvatarPath, &c.LastMsgText); err != nil {
+			return nil, err
+		}
+		c.IsGroup = isGroup == 1
+		chats = append(chats, c)
+	}
+	if chats == nil {
+		chats = []ChatInfoExtended{}
+	}
+	return chats, nil
 }
 
 func (s *AppStore) MarkChatRead(chatJID string) error {

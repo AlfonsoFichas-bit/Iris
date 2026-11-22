@@ -5,8 +5,9 @@ using GLib;
 
 /**
  * MainWindow:
- * Main application window with chat list sidebar and conversation view.
- * Uses ChatManager for backend communication and state management.
+ * Main application window with integrated CSD split headerbar,
+ * chat list sidebar with category filters, and conversation view.
+ * Compliant with elementary OS Granite and GTK4 design system.
  */
 public class MainWindow : Gtk.ApplicationWindow {
     private BackendProxy backend;
@@ -16,15 +17,41 @@ public class MainWindow : Gtk.ApplicationWindow {
     private Gtk.Label status_label;
     private Gtk.ListBox chat_list;
     private Gtk.SearchEntry search_entry;
-    private string search_query;
+    private string search_query = "";
     private ConversationWindow? conversation_window;
     private Gtk.ScrolledWindow chat_scroll;
     private Gtk.Paned chat_paned;
-    private string current_chat_jid;
+    private string current_chat_jid = "";
     private int64 unread_total;
+    private int64 startup_time = 0;
+
+    // Integrated Titlebar CSD widgets
+    private Gtk.Stack titlebar_stack;
+    private Gtk.HeaderBar login_header;
+    private Gtk.Box chat_titlebar_box;
+    private Gtk.HeaderBar left_header;
+    private Gtk.HeaderBar right_header;
+
+    // Right header conversation widgets
+    private Gtk.Box conv_header_box;
+    private AvatarImage conv_header_avatar;
+    private Gtk.Label conv_header_name;
+    private Gtk.Image conv_verified_badge;
+    private Gtk.Label conv_header_status;
+    private Gtk.Button conv_search_btn;
+    private Gtk.Button conv_info_btn;
+
+    // Sidebar Category Filter Chips
+    private string current_filter_category = "all";
+    private Gtk.Button chip_all;
+    private Gtk.Button chip_unread;
+    private Gtk.Button chip_groups;
+    private Gtk.Button chip_channels;
 
     public MainWindow (Gtk.Application app) {
-        GLib.Object (application: app, title: "Iris", default_width: 900, default_height: 600);
+        GLib.Object (application: app, title: "Iris", default_width: 1000, default_height: 650);
+
+        startup_time = GLib.get_real_time() / 1000000;
 
         backend = new BackendProxy ();
         chat_manager = new ChatManager(backend);
@@ -55,16 +82,149 @@ public class MainWindow : Gtk.ApplicationWindow {
     }
 
     private void build_ui () {
+        // =====================================================================
+        // 1. INTEGRATED TITLEBAR (CSD)
+        // =====================================================================
+        titlebar_stack = new Gtk.Stack();
+        titlebar_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE);
+
+        // A. Login HeaderBar
+        login_header = new Gtk.HeaderBar();
+        login_header.show_title_buttons = true;
+        var login_title = new Gtk.Label("Iris");
+        login_title.add_css_class("title-3");
+        login_title.add_css_class("iris-title");
+        login_header.set_title_widget(login_title);
+        titlebar_stack.add_named(login_header, "login");
+
+        // B. Chat Split HeaderBar
+        chat_titlebar_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0);
+        chat_titlebar_box.add_css_class("split-header-box");
+
+        // Left HeaderBar (Sidebar)
+        left_header = new Gtk.HeaderBar();
+        left_header.show_title_buttons = true;
+        left_header.add_css_class("sidebar-header");
+        left_header.set_size_request(320, 48);
+
+        // Blank center widget prevents GTK4 from showing duplicate centered window title
+        left_header.set_title_widget(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0));
+
+        var app_title = new Gtk.Label("Iris");
+        app_title.add_css_class("title-3");
+        app_title.add_css_class("iris-title");
+        app_title.set_margin_start(4);
+        app_title.set_margin_end(6);
+        left_header.pack_start(app_title);
+
+        var new_chat_btn = new Gtk.Button();
+        new_chat_btn.set_icon_name("list-add-symbolic");
+        new_chat_btn.add_css_class("flat");
+        new_chat_btn.set_tooltip_text("Nuevo chat");
+        left_header.pack_end(new_chat_btn);
+
+        var menu_btn = new Gtk.MenuButton();
+        menu_btn.set_icon_name("view-more-symbolic");
+        menu_btn.add_css_class("flat");
+        menu_btn.set_tooltip_text("Opciones");
+
+        var menu_model = new GLib.Menu();
+        menu_model.append("Nuevo grupo", "app.new-group");
+        menu_model.append("Ajustes", "app.settings");
+        menu_model.append("Cerrar sesión", "app.logout");
+        menu_btn.set_menu_model(menu_model);
+        left_header.pack_end(menu_btn);
+
+        // Right HeaderBar (Conversation)
+        right_header = new Gtk.HeaderBar();
+        right_header.show_title_buttons = true;
+        right_header.add_css_class("conversation-header");
+        right_header.set_hexpand(true);
+
+        // Blank center widget prevents GTK4 from showing duplicate centered window title
+        right_header.set_title_widget(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0));
+
+        // Active conversation header widgets
+        conv_header_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 10);
+        conv_header_box.set_valign(Gtk.Align.CENTER);
+        conv_header_box.set_visible(false);
+
+        conv_header_avatar = new AvatarImage();
+        conv_header_avatar.set_size(36);
+        conv_header_avatar.add_css_class("circular");
+        conv_header_avatar.add_css_class("conversation-avatar");
+        conv_header_box.append(conv_header_avatar);
+
+        var conv_meta_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 1);
+        conv_meta_box.set_valign(Gtk.Align.CENTER);
+
+        var name_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
+        conv_header_name = new Gtk.Label("");
+        conv_header_name.add_css_class("conv-title-name");
+        name_row.append(conv_header_name);
+
+        conv_verified_badge = new Gtk.Image.from_icon_name("emblem-default-symbolic");
+        conv_verified_badge.set_pixel_size(14);
+        conv_verified_badge.add_css_class("verified-badge-icon");
+        name_row.append(conv_verified_badge);
+        conv_meta_box.append(name_row);
+
+        conv_header_status = new Gtk.Label("● en línea");
+        conv_header_status.set_halign(Gtk.Align.START);
+        conv_header_status.add_css_class("conv-status-online");
+        conv_header_status.add_css_class("caption");
+        conv_meta_box.append(conv_header_status);
+
+        conv_header_box.append(conv_meta_box);
+        right_header.pack_start(conv_header_box);
+
+        // Action buttons on right side of header
+        conv_search_btn = new Gtk.Button();
+        conv_search_btn.set_icon_name("edit-find-symbolic");
+        conv_search_btn.add_css_class("flat");
+        conv_search_btn.set_tooltip_text("Buscar en conversación");
+        conv_search_btn.set_visible(false);
+        right_header.pack_end(conv_search_btn);
+
+        conv_info_btn = new Gtk.Button();
+        conv_info_btn.set_icon_name("dialog-information-symbolic");
+        conv_info_btn.add_css_class("flat");
+        conv_info_btn.set_tooltip_text("Información del contacto");
+        conv_info_btn.set_visible(false);
+        right_header.pack_end(conv_info_btn);
+
+        chat_titlebar_box.append(left_header);
+        chat_titlebar_box.append(right_header);
+        titlebar_stack.add_named(chat_titlebar_box, "chat");
+
+        // Split window decoration buttons to prevent duplicates across split headerbars
+        update_headerbar_decorations();
+
+        var settings = Gtk.Settings.get_default();
+        if (settings != null) {
+            settings.notify["gtk-decoration-layout"].connect(() => {
+                update_headerbar_decorations();
+            });
+        }
+
+        // Set client-side decoration titlebar
+        set_titlebar(titlebar_stack);
+        titlebar_stack.set_visible_child_name("login");
+
+        // =====================================================================
+        // 2. WINDOW CONTENT
+        // =====================================================================
         stack = new Gtk.Stack ();
         stack.set_transition_type (Gtk.StackTransitionType.CROSSFADE);
 
         // Login view
-        var login_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        var login_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
         login_box.set_valign (Gtk.Align.CENTER);
         login_box.set_halign (Gtk.Align.CENTER);
-        var title = new Gtk.Label ("Iris - WhatsApp");
+        var title = new Gtk.Label ("Iris");
         title.add_css_class ("title-1");
-        status_label = new Gtk.Label ("Escanea el código QR con tu teléfono");
+        status_label = new Gtk.Label ("Escanea el código QR con WhatsApp en tu teléfono");
+        status_label.add_css_class ("dim-label");
         qr_picture = new Gtk.Picture ();
         qr_picture.set_size_request (256, 256);
         login_box.append (title);
@@ -72,41 +232,27 @@ public class MainWindow : Gtk.ApplicationWindow {
         login_box.append (qr_picture);
         stack.add_named (login_box, "login");
 
-        // Chat view (sidebar + conversation) - using Paned for resizable sidebar
+        // Dual-pane layout (sidebar + conversation)
         chat_paned = new Gtk.Paned(Gtk.Orientation.HORIZONTAL);
         chat_paned.set_wide_handle(true);
 
-        // Sidebar with chat list
+        // Keep left headerbar synchronized with paned divider position
+        chat_paned.notify["position"].connect(() => {
+            int pos = chat_paned.get_position();
+            if (pos >= 260) {
+                left_header.set_size_request(pos, 48);
+            }
+        });
+
+        // Sidebar
         var sidebar = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         sidebar.set_size_request (320, -1);
         sidebar.add_css_class ("sidebar");
         sidebar.add_css_class ("chat-sidebar");
 
-        var sidebar_header = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-        sidebar_header.set_margin_top (12);
-        sidebar_header.set_margin_bottom (6);
-        sidebar_header.set_margin_start (12);
-        sidebar_header.set_margin_end (12);
-
-        var sidebar_title = new Gtk.Label ("Chats");
-        sidebar_title.add_css_class ("title-4");
-        sidebar_title.set_hexpand(true);
-        sidebar_header.append (sidebar_title);
-
-        var new_chat_btn = new Gtk.Button();
-        new_chat_btn.set_icon_name("list-add-symbolic");
-        new_chat_btn.add_css_class("flat");
-        new_chat_btn.set_tooltip_text("Nuevo chat");
-        sidebar_header.append(new_chat_btn);
-
-        sidebar.append(sidebar_header);
-
-        // Search entry for chats
+        // Search entry
         search_entry = new Gtk.SearchEntry();
         search_entry.set_placeholder_text("Buscar chats...");
-        search_entry.set_margin_start(12);
-        search_entry.set_margin_end(12);
-        search_entry.set_margin_bottom(6);
         search_entry.add_css_class("chat-search");
         search_entry.search_changed.connect(on_search_changed);
         search_entry.stop_search.connect(() => {
@@ -114,16 +260,20 @@ public class MainWindow : Gtk.ApplicationWindow {
         });
         sidebar.append(search_entry);
 
+        // Category filter chips
+        sidebar.append(build_filter_chips());
+
+        // Chat list scroll area
         chat_scroll = new Gtk.ScrolledWindow ();
         chat_scroll.set_vexpand(true);
         chat_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
-        chat_scroll.add_css_class("chat-list-scroll");
 
         chat_list = new Gtk.ListBox ();
         chat_list.set_selection_mode (Gtk.SelectionMode.SINGLE);
         chat_list.set_activate_on_single_click(true);
         chat_list.row_activated.connect (on_chat_activated);
         chat_list.set_filter_func(filter_chat_row);
+        chat_list.set_sort_func(sort_chat_rows);
         chat_list.add_css_class("chat-list");
 
         var empty_search_label = new Gtk.Label("No se encontraron chats");
@@ -135,34 +285,98 @@ public class MainWindow : Gtk.ApplicationWindow {
         chat_scroll.set_child (chat_list);
         sidebar.append (chat_scroll);
 
-        // Add sidebar as start child of paned
         chat_paned.set_start_child(sidebar);
-        // Set sidebar to not shrink below its minimum size
         sidebar.set_vexpand(true);
 
-        // Conversation view (initially empty placeholder)
-        var conversation_placeholder = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
-        conversation_placeholder.set_hexpand(true);
-        conversation_placeholder.set_vexpand(true);
-
-        var placeholder_label = new Gtk.Label("Selecciona un chat para empezar");
-        placeholder_label.add_css_class("title-3");
-        placeholder_label.add_css_class("dim-label");
-        placeholder_label.set_valign(Gtk.Align.CENTER);
-        placeholder_label.set_halign(Gtk.Align.CENTER);
-        placeholder_label.set_vexpand(true);
-        placeholder_label.set_hexpand(true);
-        conversation_placeholder.append(placeholder_label);
-
-        // Add conversation placeholder as end child of paned
-        chat_paned.set_end_child(conversation_placeholder);
-        conversation_placeholder.set_hexpand(true);
-        conversation_placeholder.set_vexpand(true);
+        // Conversation placeholder
+        var placeholder = build_conversation_placeholder();
+        chat_paned.set_end_child(placeholder);
 
         stack.add_named(chat_paned, "chat");
 
         set_child(stack);
         stack.set_visible_child_name("login");
+    }
+
+    private void update_headerbar_decorations() {
+        var settings = Gtk.Settings.get_default();
+        string layout = "close:minimize";
+        if (settings != null && settings.gtk_decoration_layout != null) {
+            layout = settings.gtk_decoration_layout;
+        }
+
+        string[] parts = layout.split(":", 2);
+        string left_part = parts[0];
+        string right_part = (parts.length > 1) ? parts[1] : "";
+
+        // Left headerbar receives only leading controls (e.g. close)
+        left_header.decoration_layout = left_part + ":";
+        // Right headerbar receives only trailing controls (e.g. minimize, maximize)
+        right_header.decoration_layout = ":" + right_part;
+    }
+
+    private Gtk.Box build_conversation_placeholder() {
+        var box = new Gtk.Box(Gtk.Orientation.VERTICAL, 14);
+        box.set_valign(Gtk.Align.CENTER);
+        box.set_halign(Gtk.Align.CENTER);
+        box.set_vexpand(true);
+        box.set_hexpand(true);
+        box.add_css_class("conversation-placeholder");
+
+        var icon = new Gtk.Image.from_icon_name("chat-message-new-symbolic");
+        icon.set_pixel_size(72);
+        icon.add_css_class("placeholder-icon");
+        box.append(icon);
+
+        var desc = new Gtk.Label("Selecciona un chat para empezar a conversar");
+        desc.add_css_class("dim-label");
+        desc.add_css_class("title-4");
+        box.append(desc);
+
+        return box;
+    }
+
+    private Gtk.Box build_filter_chips() {
+        var box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
+        box.add_css_class("filter-chips-box");
+
+        chip_all = new Gtk.Button.with_label("Todos");
+        chip_all.add_css_class("filter-chip");
+        chip_all.add_css_class("active");
+        chip_all.clicked.connect(() => set_filter_category("all"));
+        box.append(chip_all);
+
+        chip_unread = new Gtk.Button.with_label("No leídos");
+        chip_unread.add_css_class("filter-chip");
+        chip_unread.clicked.connect(() => set_filter_category("unread"));
+        box.append(chip_unread);
+
+        chip_groups = new Gtk.Button.with_label("Grupos");
+        chip_groups.add_css_class("filter-chip");
+        chip_groups.clicked.connect(() => set_filter_category("groups"));
+        box.append(chip_groups);
+
+        chip_channels = new Gtk.Button.with_label("Canales");
+        chip_channels.add_css_class("filter-chip");
+        chip_channels.clicked.connect(() => set_filter_category("channels"));
+        box.append(chip_channels);
+
+        return box;
+    }
+
+    private void set_filter_category(string category) {
+        current_filter_category = category;
+        chip_all.remove_css_class("active");
+        chip_unread.remove_css_class("active");
+        chip_groups.remove_css_class("active");
+        chip_channels.remove_css_class("active");
+
+        if (category == "all") chip_all.add_css_class("active");
+        else if (category == "unread") chip_unread.add_css_class("active");
+        else if (category == "groups") chip_groups.add_css_class("active");
+        else if (category == "channels") chip_channels.add_css_class("active");
+
+        chat_list.invalidate_filter();
     }
 
     private void connect_chat_manager_signals() {
@@ -177,9 +391,11 @@ public class MainWindow : Gtk.ApplicationWindow {
     private void on_state_changed(string payload) {
         if (payload.contains("\"loggedIn\":true") || payload.contains("\"loggedIn\": true")) {
             stack.set_visible_child_name("chat");
+            titlebar_stack.set_visible_child_name("chat");
             chat_manager.load_chats.begin();
         } else {
             stack.set_visible_child_name("login");
+            titlebar_stack.set_visible_child_name("login");
             clear_conversation();
         }
     }
@@ -199,17 +415,14 @@ public class MainWindow : Gtk.ApplicationWindow {
     }
 
     private void on_history_progress(string payload) {
-        // Could show progress in status label
         status_label.set_label("Sincronizando historial... " + payload + "%");
     }
 
     private void on_chats_loaded(GLib.List<ChatInfo?> chats) {
-        // Clear existing chat list
         while (chat_list.get_first_child() != null) {
             chat_list.remove(chat_list.get_first_child());
         }
 
-        // Add chat rows
         foreach (var chat in chats) {
             var row = new ChatListRow();
             row.bind_chat(chat);
@@ -217,9 +430,20 @@ public class MainWindow : Gtk.ApplicationWindow {
             chat_list.append(row);
         }
 
-        // Update unread total
         update_unread_total();
         chat_list.invalidate_filter();
+        chat_list.invalidate_sort();
+    }
+
+    private int sort_chat_rows(Gtk.ListBoxRow row1, Gtk.ListBoxRow row2) {
+        var chat1 = row1 as ChatListRow;
+        var chat2 = row2 as ChatListRow;
+        if (chat1 == null || chat2 == null) return 0;
+        int64 ts1 = chat1.get_chat_info().last_ts;
+        int64 ts2 = chat2.get_chat_info().last_ts;
+        if (ts1 > ts2) return -1;
+        if (ts1 < ts2) return 1;
+        return 0;
     }
 
     private void on_search_changed() {
@@ -242,10 +466,6 @@ public class MainWindow : Gtk.ApplicationWindow {
     }
 
     private bool filter_chat_row(Gtk.ListBoxRow row) {
-        if (search_query == "") {
-            return true;
-        }
-
         var chat_row = row as ChatListRow;
         if (chat_row == null) {
             return true;
@@ -253,7 +473,26 @@ public class MainWindow : Gtk.ApplicationWindow {
 
         var info = chat_row.get_chat_info();
 
-        // 1. Coincidencia por texto estándar (Nombre, JID o último mensaje)
+        // 1. Category filter
+        if (current_filter_category == "unread" && info.unread <= 0) {
+            return false;
+        }
+        if (current_filter_category == "groups" && !info.is_group) {
+            return false;
+        }
+        if (current_filter_category == "channels") {
+            bool is_channel = (info.jid != null && (info.jid.contains("@newsletter") || info.jid.contains("@broadcast")));
+            if (!is_channel) {
+                return false;
+            }
+        }
+
+        // 2. Search query filter
+        if (search_query == null || search_query == "") {
+            return true;
+        }
+
+        // Standard text match (Name, JID, or last message)
         if (info.name != null && info.name != "" && info.name.casefold().contains(search_query)) {
             return true;
         }
@@ -264,10 +503,9 @@ public class MainWindow : Gtk.ApplicationWindow {
             return true;
         }
 
-        // 2. Coincidencia por número telefónico (ignora '+', espacios, guiones, paréntesis)
+        // Phone digits match
         string query_digits = extract_digits(search_query);
         if (query_digits.length >= 3) {
-            // Extraer dígitos de la parte del teléfono del JID
             if (info.jid != null && info.jid != "") {
                 int at_idx = info.jid.index_of("@");
                 string jid_num = at_idx > 0 ? info.jid.substring(0, at_idx) : info.jid;
@@ -277,7 +515,6 @@ public class MainWindow : Gtk.ApplicationWindow {
                 }
             }
 
-            // También comparar con dígitos en el nombre del contacto
             if (info.name != null && info.name != "") {
                 string name_digits = extract_digits(info.name);
                 if (name_digits.contains(query_digits)) {
@@ -290,26 +527,35 @@ public class MainWindow : Gtk.ApplicationWindow {
     }
 
     private void on_chat_manager_chat_updated(ChatInfo chat) {
-        // Chat info updated, row will be updated via ChatListRow.bind_chat
         update_unread_total();
     }
 
     private void on_chat_manager_message_received(MessageInfo message) {
+        chat_list.invalidate_sort();
+
         if (message.chat_jid == current_chat_jid && conversation_window != null) {
             conversation_window.add_message(message);
+            try {
+                backend.mark_read(message.chat_jid, new string[] { message.id });
+            } catch (Error e) {
+                // Ignore
+            }
         } else {
-            unread_total++;
-            update_badge();
-            show_notification("Nuevo mensaje", message.text == "" ? message.chat_jid : message.text);
-        }
+            if (!message.from_me) {
+                unread_total++;
+                update_badge();
 
-        // In-app toast
-        var toast = new Granite.Toast(message.text == "" ? "Nuevo mensaje" : message.text);
-        toast.send_notification();
+                bool is_fresh = (message.timestamp >= startup_time - 30);
+                if (is_fresh) {
+                    show_notification("Nuevo mensaje", message.text == "" ? message.chat_jid : message.text);
+                    var toast = new Granite.Toast(message.text == "" ? "Nuevo mensaje" : message.text);
+                    toast.send_notification();
+                }
+            }
+        }
     }
 
     private void on_avatar_downloaded(string jid, string avatar_path) {
-        // Avatar downloaded, row already updated via ChatManager
         stderr.printf("Avatar downloaded for %s: %s\n", jid, avatar_path);
     }
 
@@ -331,14 +577,12 @@ public class MainWindow : Gtk.ApplicationWindow {
         current_chat_jid = jid;
         open_conversation(jid);
 
-        // Mark as read
         try {
             backend.mark_read(jid, new string[0]);
         } catch (Error e) {
             stderr.printf("mark_read: %s\n", e.message);
         }
 
-        // Update unread count for this chat
         if (chat_manager.get_chat(jid) != null) {
             var chat = chat_manager.get_chat(jid);
             chat_manager.update_unread(jid, 0);
@@ -348,20 +592,19 @@ public class MainWindow : Gtk.ApplicationWindow {
     }
 
     private void open_conversation(string jid) {
-        // Get chat info
         ChatInfo? chat_info = chat_manager.get_chat(jid);
         if (chat_info == null) {
             stderr.printf("Chat info not found for %s\n", jid);
             return;
         }
 
-        // Create conversation window if not exists
+        update_header_for_chat((ChatInfo)chat_info);
+
         if (conversation_window == null) {
             conversation_window = new ConversationWindow(backend);
             conversation_window.message_sent.connect(on_conversation_message_sent);
             conversation_window.chat_closed.connect(on_conversation_closed);
 
-            // Replace placeholder with conversation window in paned
             if (chat_paned != null) {
                 chat_paned.set_end_child(conversation_window);
                 conversation_window.set_hexpand(true);
@@ -369,12 +612,40 @@ public class MainWindow : Gtk.ApplicationWindow {
             }
         }
 
-        // Update header with chat info
         conversation_window.update_header((ChatInfo)chat_info);
         conversation_window.clear_messages();
 
-        // Load messages
         load_messages_async(jid);
+    }
+
+    private void update_header_for_chat(ChatInfo chat_info) {
+        string display_name = chat_info.name;
+        if (display_name == "" || display_name == chat_info.jid) {
+            display_name = format_jid_for_display(chat_info.jid);
+        }
+        conv_header_name.set_label(display_name);
+
+        if (chat_info.avatar_path != null && chat_info.avatar_path != "") {
+            conv_header_avatar.set_from_file(chat_info.avatar_path);
+        } else {
+            conv_header_avatar.set_from_name(display_name);
+            conv_header_avatar.set_contact_jid(chat_info.jid);
+        }
+
+        if (chat_info.is_group) {
+            conv_header_status.set_label("Grupo");
+            conv_verified_badge.set_visible(false);
+        } else if (chat_info.presence != null && chat_info.presence != "") {
+            conv_header_status.set_label("● " + chat_info.presence);
+            conv_verified_badge.set_visible(true);
+        } else {
+            conv_header_status.set_label("● en línea");
+            conv_verified_badge.set_visible(true);
+        }
+
+        conv_header_box.set_visible(true);
+        conv_search_btn.set_visible(true);
+        conv_info_btn.set_visible(true);
     }
 
     private async void load_messages_async(string chat_jid) {
@@ -434,23 +705,13 @@ public class MainWindow : Gtk.ApplicationWindow {
     }
 
     private void clear_conversation() {
+        conv_header_box.set_visible(false);
+        conv_search_btn.set_visible(false);
+        conv_info_btn.set_visible(false);
+
         if (conversation_window != null) {
             if (chat_paned != null) {
-                // Restore placeholder
-                var conversation_placeholder = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
-                conversation_placeholder.set_hexpand(true);
-                conversation_placeholder.set_vexpand(true);
-
-                var placeholder_label = new Gtk.Label("Selecciona un chat para empezar");
-                placeholder_label.add_css_class("title-3");
-                placeholder_label.add_css_class("dim-label");
-                placeholder_label.set_valign(Gtk.Align.CENTER);
-                placeholder_label.set_halign(Gtk.Align.CENTER);
-                placeholder_label.set_vexpand(true);
-                placeholder_label.set_hexpand(true);
-                conversation_placeholder.append(placeholder_label);
-
-                chat_paned.set_end_child(conversation_placeholder);
+                chat_paned.set_end_child(build_conversation_placeholder());
             }
             conversation_window = null;
         }
@@ -483,6 +744,17 @@ public class MainWindow : Gtk.ApplicationWindow {
             total += chat.unread;
         }
         actualizar_badge(total);
+    }
+
+    private string format_jid_for_display(string jid) {
+        int at_index = jid.index_of("@");
+        if (at_index > 0) {
+            string num = jid[0:at_index];
+            if (num.length >= 10) {
+                return "+" + num;
+            }
+        }
+        return jid;
     }
 }
 

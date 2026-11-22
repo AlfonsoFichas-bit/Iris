@@ -28,16 +28,16 @@ public class ChatListRow : Gtk.ListBoxRow {
     }
 
     private void build_ui() {
-        main_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12);
-        main_box.set_margin_top(8);
-        main_box.set_margin_bottom(8);
-        main_box.set_margin_start(12);
-        main_box.set_margin_end(12);
+        main_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 10);
+        main_box.set_margin_top(6);
+        main_box.set_margin_bottom(6);
+        main_box.set_margin_start(8);
+        main_box.set_margin_end(8);
         set_child(main_box);
 
-        // Avatar (48px)
+        // Avatar (44px)
         avatar = new AvatarImage();
-        avatar.set_size(48);
+        avatar.set_size(44);
         avatar.add_css_class("circular");
         main_box.append(avatar);
 
@@ -132,10 +132,12 @@ public class ChatListRow : Gtk.ListBoxRow {
             unread_badge?.set_label(chat_info.unread.to_string());
             unread_badge?.set_visible(true);
             add_css_class("has-unread");
+            timestamp_label.add_css_class("timestamp-unread");
         } else {
             unread_badge?.set_label("");
             unread_badge?.set_visible(false);
             remove_css_class("has-unread");
+            timestamp_label.remove_css_class("timestamp-unread");
         }
 
         // Update row name for identification
@@ -147,10 +149,12 @@ public class ChatListRow : Gtk.ListBoxRow {
             unread_badge?.set_label(count.to_string());
             unread_badge?.set_visible(true);
             add_css_class("has-unread");
+            timestamp_label.add_css_class("timestamp-unread");
         } else {
             unread_badge?.set_label("");
             unread_badge?.set_visible(false);
             remove_css_class("has-unread");
+            timestamp_label.remove_css_class("timestamp-unread");
         }
         _chat_info.unread = count;
     }
@@ -201,31 +205,27 @@ public class ChatListRow : Gtk.ListBoxRow {
     }
 
     private string format_timestamp(int64 timestamp) {
-        var now = new GLib.DateTime.now_utc();
-        var msg_time = new GLib.DateTime.from_unix_utc(timestamp);
-        var diff_micro = now.difference(msg_time);
-        int64 diff = diff_micro / GLib.TimeSpan.SECOND;
+        var now = new GLib.DateTime.now_local();
+        var msg_time = new GLib.DateTime.from_unix_local(timestamp);
 
-        // Less than 1 minute
-        if (diff < 60) {
-            return "ahora";
+        // Check if today
+        if (now.get_year() == msg_time.get_year() && now.get_day_of_year() == msg_time.get_day_of_year()) {
+            return msg_time.format("%H:%M");
         }
-        // Less than 1 hour
-        if (diff < 3600) {
-            int mins = (int)(diff / 60);
-            return "%d min".printf(mins);
+
+        // Check if yesterday
+        var yesterday = now.add_days(-1);
+        if (yesterday.get_year() == msg_time.get_year() && yesterday.get_day_of_year() == msg_time.get_day_of_year()) {
+            return "Ayer";
         }
-        // Less than 24 hours
-        if (diff < 86400) {
-            int hours = (int)(diff / 3600);
-            return "%d h".printf(hours);
-        }
+
         // Less than 7 days
-        if (diff < 604800) {
-            int days = (int)(diff / 86400);
-            return "%d d".printf(days);
+        int64 diff_days = (now.to_unix() - msg_time.to_unix()) / 86400;
+        if (diff_days < 7 && diff_days >= 0) {
+            return msg_time.format("%a");
         }
-        // Older - show date
-        return msg_time.format("%d/%m/%y");
+
+        // Older - show dd/MM
+        return msg_time.format("%d/%m");
     }
 }

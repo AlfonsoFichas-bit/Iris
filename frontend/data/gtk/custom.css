@@ -1,7 +1,279 @@
-/* Custom CSS for Iris WhatsApp Client */
-/* Granite-compatible styling - follows system light/dark theme */
+/* Iris WhatsApp Client - Elementary OS / Granite Theme */
+/* Fully compliant with DESIGN_dark.md and DESIGN_light.md */
 
-/* Avatar styles */
+/* =============================================================================
+   1. ROOT VARIABLES & THEME BASE
+   ============================================================================= */
+
+/* Window and Base Surfaces */
+window {
+    background-color: #fafafa;
+    color: #181c1f;
+}
+
+window.dark {
+    background-color: #1a1a1a;
+    color: #e4e2e1;
+}
+
+/* =============================================================================
+   2. INTEGRATED TITLEBAR & SPLIT HEADERBAR
+   ============================================================================= */
+
+headerbar {
+    min-height: 48px;
+    padding: 0 8px;
+    border: none;
+    box-shadow: none;
+    background-color: #f2f3f5;
+    color: #181c1f;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+window.dark headerbar {
+    background-color: #242424;
+    color: #f0f0f0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.split-header-box {
+    background-color: transparent;
+}
+
+.sidebar-header {
+    background-color: #f2f3f5;
+    border-right: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+window.dark .sidebar-header {
+    background-color: #242424;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.conversation-header {
+    background-color: #fafafa;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+window.dark .conversation-header {
+    background-color: #1a1a1a;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.iris-title {
+    font-weight: 700;
+    font-size: 1.15em;
+    letter-spacing: -0.015em;
+    color: #181c1f;
+    margin-left: 4px;
+}
+
+window.dark .iris-title {
+    color: #ffffff;
+}
+
+.conv-title-name {
+    font-weight: 600;
+    font-size: 1.05em;
+    letter-spacing: -0.01em;
+}
+
+.verified-badge-icon {
+    color: #3689e6;
+    margin-left: 2px;
+}
+
+.conv-status-online {
+    color: #68b723;
+    font-size: 0.8em;
+    font-weight: 500;
+}
+
+window.dark .conv-status-online {
+    color: #89db46;
+}
+
+headerbar button.flat {
+    border-radius: 50%;
+    padding: 6px;
+    min-width: 32px;
+    min-height: 32px;
+    background: transparent;
+    color: inherit;
+    border: none;
+}
+
+headerbar button.flat:hover {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+window.dark headerbar button.flat:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* =============================================================================
+   3. SIDEBAR & SEARCH & FILTER CHIPS
+   ============================================================================= */
+
+.chat-sidebar {
+    background-color: #f2f3f5;
+    border-right: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+window.dark .chat-sidebar {
+    background-color: #242424;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.chat-search {
+    border-radius: 10px;
+    padding: 6px 12px;
+    margin: 8px 12px 6px 12px;
+    background-color: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+window.dark .chat-search {
+    background-color: #1b1c1c;
+    border: 1px solid #353535;
+    color: #f0f0f0;
+}
+
+.chat-search:focus-within {
+    border-color: #68b723;
+    box-shadow: 0 0 0 2px rgba(104, 183, 35, 0.25);
+}
+
+/* Filter chips */
+.filter-chips-box {
+    margin: 0 12px 8px 12px;
+}
+
+.filter-chip {
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 500;
+    border: none;
+    background-color: transparent;
+    color: #717579;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+window.dark .filter-chip {
+    color: #a0a0a0;
+}
+
+.filter-chip:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+window.dark .filter-chip:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.filter-chip.active {
+    background-color: #ffffff;
+    color: #181c1f;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+window.dark .filter-chip.active {
+    background-color: #383838;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* =============================================================================
+   4. CHAT LIST ROWS
+   ============================================================================= */
+
+.chat-list {
+    background-color: transparent;
+    padding: 4px 6px;
+}
+
+.chat-list-row {
+    border-radius: 8px;
+    margin: 2px 4px;
+    padding: 2px 4px;
+    transition: background-color 120ms ease;
+}
+
+.chat-list-row:hover {
+    background-color: rgba(0, 0, 0, 0.04);
+}
+
+window.dark .chat-list-row:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.chat-list-row:selected {
+    background-color: #e5e8ed;
+    color: #181c1f;
+}
+
+window.dark .chat-list-row:selected {
+    background-color: #383838;
+    color: #f0f0f0;
+}
+
+.chat-name {
+    font-weight: 600;
+    font-size: 13.5px;
+}
+
+.chat-preview {
+    font-size: 12.5px;
+    color: #717579;
+}
+
+window.dark .chat-preview {
+    color: #a0a0a0;
+}
+
+.chat-timestamp {
+    font-size: 11px;
+    color: #717579;
+}
+
+window.dark .chat-timestamp {
+    color: #a0a0a0;
+}
+
+.chat-timestamp.timestamp-unread {
+    color: #68b723;
+    font-weight: 600;
+}
+
+window.dark .chat-timestamp.timestamp-unread {
+    color: #89db46;
+    font-weight: 600;
+}
+
+.unread-badge {
+    background-color: #68b723;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 2px 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    min-width: 18px;
+}
+
+.chat-list-row:selected .unread-badge {
+    background-color: #68b723;
+    color: #ffffff;
+}
+
+/* =============================================================================
+   5. AVATAR WIDGETS
+   ============================================================================= */
+
 .avatar-image {
     background-color: transparent;
 }
@@ -18,7 +290,7 @@
 }
 
 .avatar-fallback {
-    color: @granite_fg_color;
+    color: #717579;
     opacity: 0.6;
 }
 
@@ -27,288 +299,230 @@
     border-radius: 50%;
 }
 
-/* Use semantic colors for overlays and shadows that adapt to theme */
 .conversation-avatar {
-    box-shadow: 0 2px 8px alpha(@theme_fg_color, 0.15);
+    border-radius: 50%;
 }
 
-/* Size variants */
-.avatar-image.avatar-small {
-    min-width: 32px;
-    min-height: 32px;
-}
+/* =============================================================================
+   6. CONVERSATION CANVAS & MESSAGES
+   ============================================================================= */
 
-.avatar-image.avatar-medium {
-    min-width: 48px;
-    min-height: 48px;
-}
-
-.avatar-image.avatar-large {
-    min-width: 64px;
-    min-height: 64px;
-}
-
-.avatar-image.avatar-xlarge {
-    min-width: 80px;
-    min-height: 80px;
-}
-
-/* Chat list row */
-.chat-list-row {
-    transition: background-color 150ms ease;
-}
-
-.chat-list-row:hover {
-    background-color: alpha(@theme_selected_bg_color, 0.12);
-}
-
-.chat-list-row:selected {
-    background-color: @theme_selected_bg_color;
-    color: @theme_selected_fg_color;
-}
-
-.chat-list-row.has-unread {
-    font-weight: 600;
-}
-
-.chat-name {
-    font-weight: 500;
-}
-
-.chat-preview {
-    font-size: 0.85em;
-}
-
-.chat-timestamp {
-    font-size: 0.75em;
-    margin-left: 8px;
-}
-
-/* Unread badge */
-.unread-badge {
-    background-color: @granite_accent_bg_color;
-    color: @granite_accent_fg_color;
-    border-radius: 10px;
-    padding: 2px 6px;
-    font-size: 0.7em;
-    font-weight: 600;
-    min-width: 20px;
-}
-
-.chat-list-row:selected .unread-badge {
-    background-color: @theme_selected_fg_color;
-    color: @theme_selected_bg_color;
-}
-
-/* Sidebar */
-.chat-sidebar {
-    background-color: @theme_bg_color;
-    border-right: 1px solid @borders;
-}
-
-.chat-search {
-    border-radius: 20px;
-    padding: 6px 12px;
-}
-
-/* Chat list scroll */
-.chat-list-scroll {
-    min-width: 320px;
-}
-
-/* Conversation window */
-.conversation-avatar {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.conversation-name {
-    font-weight: 600;
-}
-
-.conversation-status {
-    font-size: 0.85em;
-}
-
-.typing-indicator {
-    font-style: italic;
-    color: @granite_accent_color;
-}
-
-/* Messages container */
 .messages-container {
-    background-color: @theme_bg_color;
+    background-color: #fafafa;
+}
+
+window.dark .messages-container {
+    background-color: #1a1a1a;
 }
 
 .message-list {
     background-color: transparent;
+    padding: 12px 18px;
+}
+
+.date-separator {
+    background-color: rgba(0, 0, 0, 0.06);
+    color: #717579;
+    border-radius: 12px;
+    padding: 3px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    margin: 8px 0;
+}
+
+window.dark .date-separator {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #a0a0a0;
 }
 
 .message-bubble {
     border-radius: 12px;
     padding: 8px 12px;
-    box-shadow: 0 1px 2px alpha(@theme_fg_color, 0.1);
+    font-size: 13.5px;
+    line-height: 1.4;
+    max-width: 72%;
 }
 
 .message-incoming {
-    background-color: @theme_base_color;
+    background-color: #ffffff;
+    color: #181c1f;
     border-bottom-left-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.07);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+window.dark .message-incoming {
+    background-color: #333333;
+    color: #f0f0f0;
+    border-bottom-left-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .message-outgoing {
-    background-color: @granite_accent_bg_color;
-    color: @granite_accent_fg_color;
+    background-color: #68b723;
+    color: #ffffff;
     border-bottom-right-radius: 4px;
+    border: 1px solid #5aa01e;
+    box-shadow: 0 1px 2px rgba(58, 145, 4, 0.20);
 }
 
 .message-time {
-    font-size: 0.65em;
+    font-size: 10px;
     margin-top: 2px;
-    opacity: 0.7;
+    opacity: 0.75;
 }
 
-/* Rich Media & Stickers */
-.media-picture {
-    border-radius: 12px;
+.receipt-check {
+    color: #3689e6;
+    font-size: 11px;
+    font-weight: 700;
+    margin-left: 4px;
 }
 
-.media-picture-sticker {
-    background-color: transparent;
-    border-radius: 0;
-}
-
-/* Composer */
-.attachment-preview {
-    background-color: alpha(@theme_selected_bg_color, 0.12);
+/* Code Snippet Block */
+.code-snippet-box {
+    background-color: #161616;
+    color: #e4e2e1;
     border-radius: 8px;
-    padding: 4px 10px;
-    margin-bottom: 2px;
+    padding: 10px 14px;
+    font-family: 'JetBrains Mono', 'Monospace', monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
-.composer-container {
-    background-color: @theme_bg_color;
-    border-top: 1px solid @borders;
-    padding: 8px 12px;
-}
-
-.composer-entry {
-    border-radius: 20px;
-    padding: 8px 16px;
-    background-color: @theme_base_color;
-}
-
-.composer-entry:focus {
-    box-shadow: 0 0 0 2px alpha(@granite_accent_color, 0.3);
-}
-
-/* Ensure proper text colors in all themes */
-.dim-label {
-    color: @theme_fg_color;
-    opacity: 0.6;
-}
-
-/* Header bar */
-headerbar {
-    background-color: @headerbar_bg_color;
-    border-bottom: 1px solid @borders;
-    color: @headerbar_fg_color;
-}
-
-headerbar .title-3 {
+.code-snippet-header {
+    color: #8a947f;
+    font-size: 11px;
     font-weight: 600;
-    color: @headerbar_fg_color;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-headerbar button.flat {
-    padding: 6px;
-    border-radius: 50%;
-    color: @headerbar_fg_color;
-}
-
-headerbar button.flat:hover {
-    background-color: alpha(@headerbar_fg_color, 0.1);
-}
-
-/* Scrollbar styling */
-scrollbar {
-    margin: 4px;
-}
-
-scrollbar {
-    margin: 4px;
-}
-
-scrollbar slider {
-    min-width: 8px;
-    min-height: 8px;
-    border-radius: 4px;
-    background-color: alpha(@theme_fg_color, 0.3);
-    border: none;
-}
-
-scrollbar slider:hover {
-    background-color: alpha(@theme_fg_color, 0.5);
-}
-
-scrollbar trough {
-    background-color: transparent;
-    border-radius: 4px;
-}
-
-/* Toast styling - adapt to theme */
-.toast {
-    border-radius: 8px;
-    box-shadow: 0 4px 12px alpha(@theme_fg_color, 0.2);
-    background-color: @theme_base_color;
-    color: @theme_fg_color;
-}
-
-/* Toast styling */
-.toast {
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-/* Selection */
-selection {
-    background-color: @theme_selected_bg_color;
-    color: @theme_selected_fg_color;
-}
-
-/* Focus */
-:focus {
-    outline: none;
-}
-
-:focus-visible {
-    box-shadow: 0 0 0 2px @granite_accent_color;
-}
-
-/* Ensure all text uses semantic colors */
-* {
-    /* Inherit text color from theme */
-    color: inherit;
-}
-
-/* Links and buttons should use accent color */
-.link-button,
-button.link {
-    color: @granite_accent_color;
-}
-
-.link-button:hover,
-button.link:hover {
-    color: @granite_accent_color;
-    text-decoration: underline;
-}
-
-/* Media picture styling */
+/* Media Picture */
 .media-picture {
     border-radius: 12px;
-    box-shadow: 0 2px 6px alpha(@theme_fg_color, 0.15);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
 .media-picture-sticker {
     border-radius: 0;
     background-color: transparent;
     box-shadow: none;
+}
+
+/* =============================================================================
+   7. COMPOSER & INPUT DOCK
+   ============================================================================= */
+
+.composer-container {
+    background-color: #fafafa;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 10px 16px;
+}
+
+window.dark .composer-container {
+    background-color: #1a1a1a;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.composer-entry {
+    border-radius: 20px;
+    padding: 8px 16px;
+    background-color: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    font-size: 13.5px;
+}
+
+window.dark .composer-entry {
+    background-color: #1e1e1e;
+    border: 1px solid #353535;
+    color: #f0f0f0;
+}
+
+.composer-entry:focus-within {
+    border-color: #68b723;
+    box-shadow: 0 0 0 2px rgba(104, 183, 35, 0.3);
+}
+
+.composer-action-btn {
+    border-radius: 50%;
+    padding: 6px;
+    min-width: 32px;
+    min-height: 32px;
+    color: #717579;
+}
+
+window.dark .composer-action-btn {
+    color: #a0a0a0;
+}
+
+.send-button-circular {
+    border-radius: 50%;
+    background-color: #68b723;
+    color: #ffffff;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0;
+    border: none;
+    box-shadow: 0 2px 6px rgba(104, 183, 35, 0.35);
+    transition: background-color 150ms ease, transform 100ms ease;
+}
+
+.send-button-circular:hover {
+    background-color: #5aa01e;
+    transform: scale(1.05);
+}
+
+.send-button-circular:active {
+    background-color: #3a9104;
+    transform: scale(0.95);
+}
+
+.attachment-preview {
+    background-color: rgba(104, 183, 35, 0.1);
+    border-radius: 8px;
+    padding: 4px 10px;
+    margin-bottom: 4px;
+}
+
+/* =============================================================================
+   8. PLACEHOLDER & GENERAL UTILITIES
+   ============================================================================= */
+
+.conversation-placeholder {
+    padding: 32px;
+}
+
+.placeholder-icon {
+    opacity: 0.25;
+}
+
+.dim-label {
+    opacity: 0.65;
+}
+
+/* Scrollbar styling */
+scrollbar {
+    margin: 2px;
+}
+
+scrollbar slider {
+    min-width: 6px;
+    min-height: 6px;
+    border-radius: 4px;
+    background-color: rgba(128, 128, 128, 0.3);
+    border: none;
+}
+
+scrollbar slider:hover {
+    background-color: rgba(128, 128, 128, 0.5);
+}
+
+scrollbar trough {
+    background-color: transparent;
+    border-radius: 4px;
 }

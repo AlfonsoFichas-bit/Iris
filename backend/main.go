@@ -110,25 +110,16 @@ func (b *Backend) GetChats() (string, error) {
 		return "[]", nil
 	}
 
-	ctx := context.Background()
-	rawChats, err := store.GetChatsJSON()
+	chats, err := store.GetChatsExtended()
 	if err != nil {
 		return "[]", err
 	}
 
-	var chats []ChatInfoExtended
-	if err := json.Unmarshal([]byte(rawChats), &chats); err != nil {
-		return "[]", err
-	}
-
+	ctx := context.Background()
 	// Enriquecer cada chat con nombre de contacto (si aún no lo tiene)
 	for i := range chats {
 		if chats[i].Name == "" && b.resolver != nil {
 			chats[i].Name = b.resolver.ResolveChatName(ctx, chats[i].JID)
-		}
-		// Obtener ruta del avatar si está en cache
-		if avatarPath, _ := store.GetContactAvatarPath(chats[i].JID); avatarPath != "" {
-			chats[i].AvatarPath = avatarPath
 		}
 	}
 

@@ -4,15 +4,10 @@ using Granite;
 
 /**
  * ConversationWindow:
- * The main chat conversation view with header showing large avatar, name, status, and typing indicator.
+ * The chat conversation view with messages stream and input composer.
+ * Designed according to elementary OS Granite and GTK4 guidelines.
  */
 public class ConversationWindow : Gtk.Box {
-    private Gtk.HeaderBar header_bar;
-    private AvatarImage header_avatar;
-    private Gtk.Label header_name;
-    private Gtk.Label header_status;
-    private Gtk.Revealer typing_revealer;
-    private Gtk.Label typing_label;
     private Gtk.ScrolledWindow messages_scroll;
     private Gtk.ListBox message_list;
     private Gtk.Box composer_box;
@@ -22,6 +17,7 @@ public class ConversationWindow : Gtk.Box {
     private Gtk.Label attachment_preview_label;
     private string? _pending_media_path = null;
     private string _current_chat_jid = "";
+    private string _last_day_id = "";
     private BackendProxy _backend;
 
     public signal void message_sent(string jid, string text);
@@ -37,106 +33,7 @@ public class ConversationWindow : Gtk.Box {
     }
 
     private void build_ui() {
-        // Header bar
-        header_bar = new Gtk.HeaderBar();
-        header_bar.set_show_title_buttons(false);
-        header_bar.set_decoration_layout("close,minimize,maximize:menu");
-
-        // Left side: back button + avatar + name/status
-        var left_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 12);
-        left_box.set_valign(Gtk.Align.CENTER);
-
-        var back_button = new Gtk.Button();
-        back_button.set_icon_name("go-previous-symbolic");
-        back_button.add_css_class("flat");
-        back_button.clicked.connect(() => {
-            chat_closed();
-        });
-        left_box.append(back_button);
-
-        // Large avatar (64px)
-        header_avatar = new AvatarImage();
-        header_avatar.set_size(64);
-        header_avatar.add_css_class("circular");
-        header_avatar.add_css_class("conversation-avatar");
-        left_box.append(header_avatar);
-
-        // Name and status
-        var info_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2);
-        info_box.set_valign(Gtk.Align.CENTER);
-
-        header_name = new Gtk.Label("");
-        header_name.set_halign(Gtk.Align.START);
-        header_name.add_css_class("title-3");
-        header_name.add_css_class("conversation-name");
-        info_box.append(header_name);
-
-        // Status with typing indicator
-        var status_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
-        status_box.set_halign(Gtk.Align.START);
-
-        header_status = new Gtk.Label("");
-        header_status.set_halign(Gtk.Align.START);
-        header_status.add_css_class("dim-label");
-        header_status.add_css_class("caption");
-        header_status.add_css_class("conversation-status");
-        status_box.append(header_status);
-
-        // Typing indicator revealer
-        typing_revealer = new Gtk.Revealer();
-        typing_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT);
-        typing_revealer.set_transition_duration(200);
-        typing_revealer.set_reveal_child(false);
-
-        typing_label = new Gtk.Label("escribiendo...");
-        typing_label.add_css_class("dim-label");
-        typing_label.add_css_class("caption");
-        typing_label.add_css_class("typing-indicator");
-        typing_revealer.set_child(typing_label);
-        status_box.append(typing_revealer);
-
-        info_box.append(status_box);
-        left_box.append(info_box);
-
-        header_bar.pack_start(left_box);
-
-        // Right side: call buttons, menu
-        var right_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
-        right_box.set_valign(Gtk.Align.CENTER);
-        right_box.set_halign(Gtk.Align.END);
-
-        var call_button = new Gtk.Button();
-        call_button.set_icon_name("call-start-symbolic");
-        call_button.add_css_class("flat");
-        call_button.set_tooltip_text("Llamada de voz");
-        right_box.append(call_button);
-
-        var video_button = new Gtk.Button();
-        video_button.set_icon_name("camera-video-symbolic");
-        video_button.add_css_class("flat");
-        video_button.set_tooltip_text("Videollamada");
-        right_box.append(video_button);
-
-        var menu_button = new Gtk.MenuButton();
-        menu_button.set_icon_name("open-menu-symbolic");
-        menu_button.add_css_class("flat");
-        
-        var menu_model = new GLib.Menu();
-        menu_model.append("Info del contacto", "win.contact-info");
-        menu_model.append("Media y archivos", "win.media-files");
-        menu_model.append("Buscar en chat", "win.search-chat");
-        menu_model.append("Silenciar notificaciones", "win.mute");
-        menu_model.append("Limpiar chat", "win.clear-chat");
-
-        var menu = new Gtk.PopoverMenu.from_model(menu_model);
-        menu_button.set_popover(menu);
-        right_box.append(menu_button);
-
-        header_bar.pack_end(right_box);
-
-        append(header_bar);
-
-        // Messages area
+        // Messages scroll area - extends directly to top (titlebar is on MainWindow)
         messages_scroll = new Gtk.ScrolledWindow();
         messages_scroll.set_vexpand(true);
         messages_scroll.set_hexpand(true);
@@ -150,7 +47,7 @@ public class ConversationWindow : Gtk.Box {
 
         append(messages_scroll);
 
-        // Attachment preview
+        // Attachment preview bar
         attachment_preview_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8);
         attachment_preview_box.set_margin_top(4);
         attachment_preview_box.set_margin_bottom(2);
@@ -179,17 +76,19 @@ public class ConversationWindow : Gtk.Box {
 
         append(attachment_preview_box);
 
-        // Composer
-        composer_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
-        composer_box.set_margin_top(8);
+        // Composer / Input dock
+        composer_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 8);
+        composer_box.set_margin_top(6);
         composer_box.set_margin_bottom(8);
         composer_box.set_margin_start(12);
         composer_box.set_margin_end(12);
         composer_box.add_css_class("composer-container");
 
+        // Attachment button
         var attach_button = new Gtk.Button();
         attach_button.set_icon_name("mail-attachment-symbolic");
         attach_button.add_css_class("flat");
+        attach_button.add_css_class("composer-action-btn");
         attach_button.set_tooltip_text("Adjuntar archivo");
         composer_box.append(attach_button);
 
@@ -233,6 +132,7 @@ public class ConversationWindow : Gtk.Box {
             dialog.show();
         });
 
+        // Text entry
         composer_entry = new Gtk.Entry();
         composer_entry.set_hexpand(true);
         composer_entry.set_placeholder_text("Escribe un mensaje...");
@@ -240,31 +140,32 @@ public class ConversationWindow : Gtk.Box {
         composer_entry.activate.connect(on_send_clicked);
         composer_box.append(composer_entry);
 
+        // Emoji button
+        var emoji_button = new Gtk.Button();
+        emoji_button.set_icon_name("face-smile-symbolic");
+        emoji_button.add_css_class("flat");
+        emoji_button.add_css_class("composer-action-btn");
+        emoji_button.set_tooltip_text("Emojis");
+        composer_box.append(emoji_button);
+
+        // Mic button
+        var mic_button = new Gtk.Button();
+        mic_button.set_icon_name("audio-input-microphone-symbolic");
+        mic_button.add_css_class("flat");
+        mic_button.add_css_class("composer-action-btn");
+        mic_button.set_tooltip_text("Mensaje de voz");
+        composer_box.append(mic_button);
+
+        // Circular send button
         send_button = new Gtk.Button();
-        send_button.add_css_class("suggested-action");
+        send_button.add_css_class("send-button-circular");
         send_button.set_tooltip_text("Enviar");
         send_button.clicked.connect(on_send_clicked);
 
-        string?[] send_icon_paths = {
-            "data/send.svg",
-            "frontend/data/send.svg",
-            "/usr/share/iris/send.svg",
-            "/app/share/iris/send.svg"
-        };
-        bool send_loaded = false;
-        foreach (var p in send_icon_paths) {
-            var f = GLib.File.new_for_path(p);
-            if (f.query_exists(null)) {
-                var img = new Gtk.Image.from_file(p);
-                img.set_pixel_size(18);
-                send_button.set_child(img);
-                send_loaded = true;
-                break;
-            }
-        }
-        if (!send_loaded) {
-            send_button.set_icon_name("mail-send-symbolic");
-        }
+        var send_img = new Gtk.Image.from_icon_name("document-send-symbolic");
+        send_img.set_pixel_size(18);
+        send_button.set_child(send_img);
+
         composer_box.append(send_button);
 
         append(composer_box);
@@ -273,40 +174,52 @@ public class ConversationWindow : Gtk.Box {
     public void update_header(ChatInfo chat_info) {
         clear_pending_attachment();
         _current_chat_jid = chat_info.jid;
-
-        // Update name
-        string display_name = chat_info.name;
-        if (display_name == "" || display_name == chat_info.jid) {
-            display_name = format_jid_for_display(chat_info.jid);
-        }
-        header_name.set_label(display_name);
-
-        // Update avatar
-        if (chat_info.avatar_path != null && chat_info.avatar_path != "") {
-            header_avatar.set_from_file(chat_info.avatar_path);
-        } else {
-            header_avatar.set_from_name(display_name);
-            header_avatar.set_contact_jid(chat_info.jid);
-        }
-
-        // Update status
-        if (chat_info.presence != null && chat_info.presence != "") {
-            header_status.set_label(chat_info.presence);
-            header_status.set_visible(true);
-        } else if (chat_info.is_group) {
-            header_status.set_label("Grupo");
-            header_status.set_visible(true);
-        } else {
-            header_status.set_label("En línea");
-            header_status.set_visible(true);
-        }
     }
 
     public void set_typing(bool is_typing) {
-        typing_revealer.set_reveal_child(is_typing);
+        // Typing indicator is handled in MainWindow right header or stream
+    }
+
+    private string get_day_identifier(int64 timestamp) {
+        var msg_time = new GLib.DateTime.from_unix_local(timestamp);
+        return "%d-%d".printf(msg_time.get_year(), msg_time.get_day_of_year());
+    }
+
+    private string format_date_separator(int64 timestamp) {
+        var now = new GLib.DateTime.now_local();
+        var msg_time = new GLib.DateTime.from_unix_local(timestamp);
+
+        if (now.get_year() == msg_time.get_year() && now.get_day_of_year() == msg_time.get_day_of_year()) {
+            return "Hoy";
+        }
+
+        var yesterday = now.add_days(-1);
+        if (yesterday.get_year() == msg_time.get_year() && yesterday.get_day_of_year() == msg_time.get_day_of_year()) {
+            return "Ayer";
+        }
+
+        return msg_time.format("%d de %B");
     }
 
     public void add_message(MessageInfo message) {
+        // Date separator if new day
+        if (message.timestamp > 0) {
+            string day_id = get_day_identifier(message.timestamp);
+            if (day_id != _last_day_id) {
+                _last_day_id = day_id;
+                var date_row = new Gtk.ListBoxRow();
+                date_row.set_selectable(false);
+                date_row.set_activatable(false);
+                var date_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0);
+                date_box.set_halign(Gtk.Align.CENTER);
+                var date_label = new Gtk.Label(format_date_separator(message.timestamp));
+                date_label.add_css_class("date-separator");
+                date_box.append(date_label);
+                date_row.set_child(date_box);
+                message_list.append(date_row);
+            }
+        }
+
         var row = new Gtk.ListBoxRow();
         row.set_selectable(false);
         row.set_activatable(false);
@@ -315,8 +228,8 @@ public class ConversationWindow : Gtk.Box {
         bubble_box.set_hexpand(true);
 
         var message_box = new Gtk.Box(Gtk.Orientation.VERTICAL, 2);
-        message_box.set_margin_top(4);
-        message_box.set_margin_bottom(4);
+        message_box.set_margin_top(2);
+        message_box.set_margin_bottom(2);
         message_box.set_margin_start(8);
         message_box.set_margin_end(8);
 
@@ -344,18 +257,38 @@ public class ConversationWindow : Gtk.Box {
             }
         }
 
-        // Text label (for text messages or media captions)
+        // Text label or Code Snippet block
         if (message.text != null && message.text.strip() != "") {
-            var content_label = new Gtk.Label(message.text);
-            content_label.set_halign(message.from_me ? Gtk.Align.END : Gtk.Align.START);
-            content_label.set_wrap(true);
-            content_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR);
-            content_label.set_selectable(true);
-            if (!is_sticker) {
-                content_label.add_css_class("message-bubble");
-                content_label.add_css_class(message.from_me ? "message-outgoing" : "message-incoming");
+            string raw_text = message.text;
+            if (raw_text.contains("```")) {
+                var code_card = new Gtk.Box(Gtk.Orientation.VERTICAL, 4);
+                code_card.add_css_class("code-snippet-box");
+
+                var code_header = new Gtk.Label("{ } Código");
+                code_header.set_halign(Gtk.Align.START);
+                code_header.add_css_class("code-snippet-header");
+                code_card.append(code_header);
+
+                string clean_code = raw_text.replace("```", "").strip();
+                var code_label = new Gtk.Label(clean_code);
+                code_label.set_halign(Gtk.Align.START);
+                code_label.set_wrap(true);
+                code_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR);
+                code_label.set_selectable(true);
+                code_card.append(code_label);
+                message_box.append(code_card);
+            } else {
+                var content_label = new Gtk.Label(raw_text);
+                content_label.set_halign(message.from_me ? Gtk.Align.END : Gtk.Align.START);
+                content_label.set_wrap(true);
+                content_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR);
+                content_label.set_selectable(true);
+                if (!is_sticker) {
+                    content_label.add_css_class("message-bubble");
+                    content_label.add_css_class(message.from_me ? "message-outgoing" : "message-incoming");
+                }
+                message_box.append(content_label);
             }
-            message_box.append(content_label);
         } else if (!has_media) {
             var content_label = new Gtk.Label("");
             content_label.set_halign(message.from_me ? Gtk.Align.END : Gtk.Align.START);
@@ -364,13 +297,24 @@ public class ConversationWindow : Gtk.Box {
             message_box.append(content_label);
         }
 
-        // Timestamp
+        // Timestamp & Read Receipt Checkmarks
+        var time_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 2);
+        time_box.set_halign(message.from_me ? Gtk.Align.END : Gtk.Align.START);
+        time_box.set_margin_top(1);
+
         var time_label = new Gtk.Label(format_time(message.timestamp));
-        time_label.set_halign(message.from_me ? Gtk.Align.END : Gtk.Align.START);
         time_label.add_css_class("message-time");
         time_label.add_css_class("caption");
         time_label.add_css_class("dim-label");
-        message_box.append(time_label);
+        time_box.append(time_label);
+
+        if (message.from_me) {
+            var check_label = new Gtk.Label("✓✓");
+            check_label.add_css_class("receipt-check");
+            time_box.append(check_label);
+        }
+
+        message_box.append(time_box);
 
         if (message.from_me) {
             bubble_box.append(new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0)); // spacer
@@ -386,13 +330,17 @@ public class ConversationWindow : Gtk.Box {
         message_list.append(row);
 
         // Auto-scroll to bottom
-        var vadj = messages_scroll.get_vadjustment();
-        if (vadj != null) {
-            vadj.set_value(vadj.get_upper() - vadj.get_page_size());
-        }
+        GLib.Idle.add(() => {
+            var vadj = messages_scroll.get_vadjustment();
+            if (vadj != null) {
+                vadj.set_value(vadj.get_upper() - vadj.get_page_size());
+            }
+            return false;
+        });
     }
 
     public void clear_messages() {
+        _last_day_id = "";
         while (message_list.get_first_child() != null) {
             message_list.remove(message_list.get_first_child());
         }
@@ -438,19 +386,8 @@ public class ConversationWindow : Gtk.Box {
         message_sent(_current_chat_jid, text);
     }
 
-    private string format_jid_for_display(string jid) {
-        int at_index = jid.index_of("@");
-        if (at_index > 0) {
-            string num = jid[0:at_index];
-            if (num.length >= 10) {
-                return "+" + num;
-            }
-        }
-        return jid;
-    }
-
     private string format_time(int64 timestamp) {
-        var dt = new GLib.DateTime.from_unix_utc(timestamp);
+        var dt = new GLib.DateTime.from_unix_local(timestamp);
         return dt.format("%H:%M");
     }
 }

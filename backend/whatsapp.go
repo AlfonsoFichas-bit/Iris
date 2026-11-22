@@ -383,20 +383,14 @@ func (w *WhatsApp) eventHandler(evt any) {
 		}
 		_ = w.appStore.InsertMessage(msg)
 		// update chat
-		_ = w.appStore.UpsertChat(Chat{
-			JID:     v.Info.Chat.String(),
-			Name:    v.Info.PushName,
-			LastTS:  v.Info.Timestamp.Unix(),
-			Unread:  1,
-			IsGroup: v.Info.IsGroup,
-		})
+		chatName := ""
+		if !v.Info.IsGroup && v.Info.PushName != "" {
+			chatName = v.Info.PushName
+		}
+		_ = w.appStore.TouchChat(v.Info.Chat.String(), chatName, v.Info.Timestamp.Unix(), !v.Info.IsFromMe, v.Info.IsGroup)
 		if w.OnMessageReceived != nil {
 			b, _ := json.Marshal(msg)
 			w.OnMessageReceived(string(b))
-		}
-		if w.OnChatUpdated != nil {
-			b, _ := json.Marshal(Chat{JID: v.Info.Chat.String(), LastTS: v.Info.Timestamp.Unix(), Unread: 1})
-			w.OnChatUpdated(string(b))
 		}
 	}
 }

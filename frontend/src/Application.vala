@@ -135,20 +135,48 @@ public class Application : Gtk.Application {
         if (!loaded) {
             // Fallback to embedded CSS
             string embedded_css = """
-                /* Minimal embedded fallback CSS - uses semantic colors for theme adaptation */
+                window { background-color: #fafafa; color: #181c1f; }
+                window.dark { background-color: #1a1a1a; color: #e4e2e1; }
+                headerbar { min-height: 48px; border: none; background-color: #f2f3f5; color: #181c1f; border-bottom: 1px solid rgba(0,0,0,0.08); }
+                window.dark headerbar { background-color: #242424; color: #f0f0f0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+                .sidebar-header { background-color: #f2f3f5; border-right: 1px solid rgba(0,0,0,0.08); }
+                window.dark .sidebar-header { background-color: #242424; border-right: 1px solid rgba(255,255,255,0.08); }
+                .conversation-header { background-color: #fafafa; }
+                window.dark .conversation-header { background-color: #1a1a1a; }
+                .iris-title { font-weight: 700; font-size: 1.15em; }
+                .conv-title-name { font-weight: 600; font-size: 1.05em; }
+                .verified-badge-icon { color: #3689e6; }
+                .conv-status-online { color: #68b723; font-size: 0.8em; font-weight: 500; }
+                window.dark .conv-status-online { color: #89db46; }
+                .chat-sidebar { background-color: #f2f3f5; border-right: 1px solid rgba(0,0,0,0.08); }
+                window.dark .chat-sidebar { background-color: #242424; border-right: 1px solid rgba(255,255,255,0.08); }
+                .chat-search { border-radius: 10px; padding: 6px 12px; margin: 8px 12px 6px 12px; background-color: #ffffff; border: 1px solid rgba(0,0,0,0.12); }
+                window.dark .chat-search { background-color: #1b1c1c; border: 1px solid #353535; color: #f0f0f0; }
+                .filter-chip { border-radius: 8px; padding: 4px 10px; font-size: 11.5px; border: none; background: transparent; color: #717579; }
+                window.dark .filter-chip { color: #a0a0a0; }
+                .filter-chip.active { background-color: #ffffff; color: #181c1f; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+                window.dark .filter-chip.active { background-color: #383838; color: #ffffff; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+                .chat-list-row { border-radius: 8px; margin: 2px 4px; padding: 2px 4px; }
+                .chat-list-row:selected { background-color: #e5e8ed; color: #181c1f; }
+                window.dark .chat-list-row:selected { background-color: #383838; color: #f0f0f0; }
+                .unread-badge { background-color: #68b723; color: #ffffff; border-radius: 10px; padding: 2px 6px; font-size: 10.5px; font-weight: 700; min-width: 18px; }
                 .avatar-image.circular, .avatar-picture.circular { border-radius: 50%; }
-                .unread-badge { background-color: @granite_accent_bg_color; color: @granite_accent_fg_color; border-radius: 10px; padding: 2px 6px; font-size: 0.7em; font-weight: 600; min-width: 20px; }
-                .message-bubble { border-radius: 12px; padding: 8px 12px; max-width: 70%; box-shadow: 0 1px 2px alpha(@theme_fg_color, 0.1); }
-                .message-incoming { background-color: @theme_base_color; border-bottom-left-radius: 4px; }
-                .message-outgoing { background-color: @granite_accent_bg_color; color: @granite_accent_fg_color; border-bottom-right-radius: 4px; }
-                .conversation-avatar { box-shadow: 0 2px 8px alpha(@theme_fg_color, 0.15); }
-                .chat-list-row:hover { background-color: alpha(@theme_selected_bg_color, 0.12); }
-                .chat-list-row:selected { background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }
-                .chat-list-row.has-unread { font-weight: 600; }
-                .dim-label { color: @theme_fg_color; opacity: 0.6; }
-                headerbar { background-color: @headerbar_bg_color; border-bottom: 1px solid @borders; color: @headerbar_fg_color; }
-                headerbar button.flat { color: @headerbar_fg_color; }
-                headerbar button.flat:hover { background-color: alpha(@headerbar_fg_color, 0.1); }
+                .messages-container { background-color: #fafafa; }
+                window.dark .messages-container { background-color: #1a1a1a; }
+                .message-bubble { border-radius: 12px; padding: 8px 12px; max-width: 72%; }
+                .message-incoming { background-color: #ffffff; color: #181c1f; border-bottom-left-radius: 4px; border: 1px solid rgba(0,0,0,0.07); }
+                window.dark .message-incoming { background-color: #333333; color: #f0f0f0; border-bottom-left-radius: 4px; border: 1px solid rgba(255,255,255,0.05); }
+                .message-outgoing { background-color: #68b723; color: #ffffff; border-bottom-right-radius: 4px; border: 1px solid #5aa01e; }
+                .receipt-check { color: #3689e6; font-size: 11px; margin-left: 4px; font-weight: 700; }
+                .date-separator { background-color: rgba(0,0,0,0.06); color: #717579; border-radius: 12px; padding: 3px 12px; font-size: 11px; font-weight: 600; }
+                window.dark .date-separator { background-color: rgba(255,255,255,0.08); color: #a0a0a0; }
+                .code-snippet-box { background-color: #161616; color: #e4e2e1; border-radius: 8px; padding: 10px 14px; font-family: monospace; font-size: 12px; }
+                .composer-container { background-color: #fafafa; border-top: 1px solid rgba(0,0,0,0.08); padding: 10px 16px; }
+                window.dark .composer-container { background-color: #1a1a1a; border-top: 1px solid rgba(255,255,255,0.08); }
+                .composer-entry { border-radius: 20px; padding: 8px 16px; background-color: #ffffff; border: 1px solid rgba(0,0,0,0.15); }
+                window.dark .composer-entry { background-color: #1e1e1e; border: 1px solid #353535; color: #f0f0f0; }
+                .send-button-circular { border-radius: 50%; background-color: #68b723; color: #ffffff; min-width: 38px; min-height: 38px; padding: 0; border: none; }
+                .send-button-circular:hover { background-color: #5aa01e; }
             """;
             css_provider.load_from_data(embedded_css.data);
             stderr.printf("Using embedded fallback CSS\n");
