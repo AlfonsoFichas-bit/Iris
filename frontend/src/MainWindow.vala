@@ -42,10 +42,12 @@ public class MainWindow : Gtk.ApplicationWindow {
     private Gtk.Button conv_info_btn;
 
     // Sidebar Bottom Navigation Bar & Group Sub-filter Chips
-    private string current_filter_category = "all";
+    private string current_filter_category = "contacts";
     private string current_group_subfilter = "all";
     private bool filter_unread_only = false;
-    private Gtk.Button nav_all;
+    private bool filter_show_all = false;
+    private GLib.SimpleAction? show_all_action = null;
+    private Gtk.Button nav_contacts;
     private Gtk.Button nav_groups;
     private Gtk.Button nav_channels;
     private Gtk.Box group_chips_box;
@@ -133,12 +135,27 @@ public class MainWindow : Gtk.ApplicationWindow {
         menu_btn.set_tooltip_text("Opciones");
 
         var menu_model = new GLib.Menu();
+        menu_model.append("Todos los chats", "win.filter-all");
         menu_model.append("Solo no leídos", "win.filter-unread");
         menu_model.append("Nuevo grupo", "app.new-group");
         menu_model.append("Ajustes", "app.settings");
         menu_model.append("Cerrar sesión", "app.logout");
         menu_btn.set_menu_model(menu_model);
         left_header.pack_end(menu_btn);
+
+        show_all_action = new GLib.SimpleAction.stateful("filter-all", null, new GLib.Variant.boolean(false));
+        show_all_action.change_state.connect((state) => {
+            if (state != null) {
+                bool active = state.get_boolean();
+                show_all_action.set_state(state);
+                filter_show_all = active;
+                if (group_chips_box != null) {
+                    group_chips_box.set_visible(!active && current_filter_category == "groups");
+                }
+                chat_list?.invalidate_filter();
+            }
+        });
+        this.add_action(show_all_action);
 
         var unread_action = new GLib.SimpleAction.stateful("filter-unread", null, new GLib.Variant.boolean(false));
         unread_action.change_state.connect((state) => {
@@ -456,9 +473,9 @@ public class MainWindow : Gtk.ApplicationWindow {
         box.set_homogeneous(true);
         box.add_css_class("bottom-nav-bar");
 
-        nav_all = create_nav_item("chat-message-new-symbolic", "Todos", "all");
-        nav_all.add_css_class("active");
-        box.append(nav_all);
+        nav_contacts = create_nav_item("avatar-default-symbolic", "Contactos", "contacts");
+        nav_contacts.add_css_class("active");
+        box.append(nav_contacts);
 
         nav_groups = create_nav_item("system-users-symbolic", "Grupos", "groups");
         box.append(nav_groups);
@@ -471,11 +488,16 @@ public class MainWindow : Gtk.ApplicationWindow {
 
     private void set_filter_category(string category) {
         current_filter_category = category;
-        nav_all.remove_css_class("active");
+        if (filter_show_all && show_all_action != null) {
+            filter_show_all = false;
+            show_all_action.set_state(new GLib.Variant.boolean(false));
+        }
+
+        nav_contacts.remove_css_class("active");
         nav_groups.remove_css_class("active");
         nav_channels.remove_css_class("active");
 
-        if (category == "all") nav_all.add_css_class("active");
+        if (category == "contacts") nav_contacts.add_css_class("active");
         else if (category == "groups") nav_groups.add_css_class("active");
         else if (category == "channels") nav_channels.add_css_class("active");
 
@@ -585,22 +607,28 @@ public class MainWindow : Gtk.ApplicationWindow {
             return false;
         }
 
-        // 2. Bottom navigation category filter
-        if (current_filter_category == "groups") {
-            if (!info.is_group) {
-                return false;
-            }
-            bool is_community = info.is_parent || (info.linked_parent_jid != null && info.linked_parent_jid != "");
-            if (current_group_subfilter == "regular" && is_community) {
-                return false;
-            }
-            if (current_group_subfilter == "communities" && !is_community) {
-                return false;
-            }
-        } else if (current_filter_category == "channels") {
+        // 2. Bottom navigation category filter (skipped if "Todos los chats" is active in menu)
+        if (!filter_show_all) {
             bool is_channel = (info.jid != null && (info.jid.contains("@newsletter") || info.jid.contains("@broadcast")));
-            if (!is_channel) {
-                return false;
+            if (current_filter_category == "contacts") {
+                if (info.is_group || is_channel) {
+                    return false;
+                }
+            } else if (current_filter_category == "groups") {
+                if (!info.is_group) {
+                    return false;
+                }
+                bool is_community = info.is_parent || (info.linked_parent_jid != null && info.linked_parent_jid != "");
+                if (current_group_subfilter == "regular" && is_community) {
+                    return false;
+                }
+                if (current_group_subfilter == "communities" && !is_community) {
+                    return false;
+                }
+            } else if (current_filter_category == "channels") {
+                if (!is_channel) {
+                    return false;
+                }
             }
         }
 
