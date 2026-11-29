@@ -78,14 +78,26 @@ func (w *WhatsApp) syncJoinedGroups() {
 		if err != nil {
 			return
 		}
+		updated := false
 		for _, g := range groups {
 			if g.Name != "" {
-				_ = w.appStore.UpsertChat(Chat{
-					JID:     g.JID.String(),
-					Name:    g.Name,
-					IsGroup: true,
-				})
+				linkedParent := ""
+				if !g.LinkedParentJID.IsEmpty() {
+					linkedParent = g.LinkedParentJID.String()
+				}
+				if err := w.appStore.UpsertChat(Chat{
+					JID:             g.JID.String(),
+					Name:            g.Name,
+					IsGroup:         true,
+					IsParent:        g.IsParent,
+					LinkedParentJID: linkedParent,
+				}); err == nil {
+					updated = true
+				}
 			}
+		}
+		if updated && w.OnChatUpdated != nil {
+			w.OnChatUpdated("{}")
 		}
 	}()
 }

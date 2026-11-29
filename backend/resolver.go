@@ -58,7 +58,17 @@ func (r *ContactResolver) ResolveChatName(ctx context.Context, chatJID string) s
 				if err == nil && groupInfo != nil && groupInfo.Name != "" {
 					r.UpsertContact(Contact{JID: cjid, Name: groupInfo.Name})
 					if r.store != nil {
-						_ = r.store.UpsertChat(Chat{JID: cjid, Name: groupInfo.Name, IsGroup: true})
+						linkedParent := ""
+						if !groupInfo.LinkedParentJID.IsEmpty() {
+							linkedParent = groupInfo.LinkedParentJID.String()
+						}
+						_ = r.store.UpsertChat(Chat{
+							JID:             cjid,
+							Name:            groupInfo.Name,
+							IsGroup:         true,
+							IsParent:        groupInfo.IsParent,
+							LinkedParentJID: linkedParent,
+						})
 					}
 				}
 			}(parsedJID, chatJID)

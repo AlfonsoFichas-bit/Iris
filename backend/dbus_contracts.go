@@ -11,12 +11,14 @@ type ProfilePictureResult struct {
 
 // ChatInfoExtended representa el objeto de chat enriquecido retornado por GetChats en D-Bus
 type ChatInfoExtended struct {
-	JID         string `json:"jid"`
-	Name        string `json:"name"`
-	AvatarPath  string `json:"avatar_path"`
-	LastTS      int64  `json:"last_ts"`
-	Unread      int    `json:"unread"`
-	IsGroup     bool   `json:"is_group"`
-	LastMsgText string `json:"last_msg_text,omitempty"`
-	Presence    string `json:"presence,omitempty"`
+	JID             string `json:"jid"`
+	Name            string `json:"name"`
+	AvatarPath      string `json:"avatar_path"`
+	LastTS          int64  `json:"last_ts"`
+	Unread          int    `json:"unread"`
+	IsGroup         bool   `json:"is_group"`
+	IsParent        bool   `json:"is_parent"`
+	LinkedParentJID string `json:"linked_parent_jid,omitempty"`
+	LastMsgText     string `json:"last_msg_text,omitempty"`
+	Presence        string `json:"presence,omitempty"`
 }

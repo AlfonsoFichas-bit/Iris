@@ -41,12 +41,17 @@ public class MainWindow : Gtk.ApplicationWindow {
     private Gtk.Button conv_search_btn;
     private Gtk.Button conv_info_btn;
 
-    // Sidebar Category Filter Chips
+    // Sidebar Bottom Navigation Bar & Group Sub-filter Chips
     private string current_filter_category = "all";
-    private Gtk.Button chip_all;
-    private Gtk.Button chip_unread;
-    private Gtk.Button chip_groups;
-    private Gtk.Button chip_channels;
+    private string current_group_subfilter = "all";
+    private bool filter_unread_only = false;
+    private Gtk.Button nav_all;
+    private Gtk.Button nav_groups;
+    private Gtk.Button nav_channels;
+    private Gtk.Box group_chips_box;
+    private Gtk.Button group_chip_all;
+    private Gtk.Button group_chip_regular;
+    private Gtk.Button group_chip_communities;
 
     public MainWindow (Gtk.Application app) {
         GLib.Object (application: app, title: "Iris", default_width: 1000, default_height: 650);
@@ -128,11 +133,23 @@ public class MainWindow : Gtk.ApplicationWindow {
         menu_btn.set_tooltip_text("Opciones");
 
         var menu_model = new GLib.Menu();
+        menu_model.append("Solo no leídos", "win.filter-unread");
         menu_model.append("Nuevo grupo", "app.new-group");
         menu_model.append("Ajustes", "app.settings");
         menu_model.append("Cerrar sesión", "app.logout");
         menu_btn.set_menu_model(menu_model);
         left_header.pack_end(menu_btn);
+
+        var unread_action = new GLib.SimpleAction.stateful("filter-unread", null, new GLib.Variant.boolean(false));
+        unread_action.change_state.connect((state) => {
+            if (state != null) {
+                bool active = state.get_boolean();
+                unread_action.set_state(state);
+                filter_unread_only = active;
+                chat_list?.invalidate_filter();
+            }
+        });
+        this.add_action(unread_action);
 
         var new_chat_btn = new Gtk.Button();
         new_chat_btn.set_icon_name("list-add-symbolic");
@@ -294,8 +311,8 @@ public class MainWindow : Gtk.ApplicationWindow {
         });
         sidebar.append(search_entry);
 
-        // Category filter chips
-        sidebar.append(build_filter_chips());
+        // Group sub-filter chips (visible only in Groups tab)
+        sidebar.append(build_group_chips());
 
         // Chat list scroll area
         chat_scroll = new Gtk.ScrolledWindow ();
@@ -318,6 +335,9 @@ public class MainWindow : Gtk.ApplicationWindow {
 
         chat_scroll.set_child (chat_list);
         sidebar.append (chat_scroll);
+
+        // Bottom Navigation Bar
+        sidebar.append(build_bottom_nav_bar());
 
         chat_paned.set_start_child(sidebar);
         sidebar.set_vexpand(true);
@@ -370,45 +390,98 @@ public class MainWindow : Gtk.ApplicationWindow {
         return box;
     }
 
-    private Gtk.Box build_filter_chips() {
-        var box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
-        box.add_css_class("filter-chips-box");
+    private Gtk.Button create_nav_item(string icon_name, string label_text, string category) {
+        var btn = new Gtk.Button();
+        btn.add_css_class("flat");
+        btn.add_css_class("nav-bar-item");
+        btn.set_hexpand(true);
 
-        chip_all = new Gtk.Button.with_label("Todos");
-        chip_all.add_css_class("filter-chip");
-        chip_all.add_css_class("active");
-        chip_all.clicked.connect(() => set_filter_category("all"));
-        box.append(chip_all);
+        var content = new Gtk.Box(Gtk.Orientation.VERTICAL, 2);
+        content.set_halign(Gtk.Align.CENTER);
+        content.set_valign(Gtk.Align.CENTER);
 
-        chip_unread = new Gtk.Button.with_label("No leídos");
-        chip_unread.add_css_class("filter-chip");
-        chip_unread.clicked.connect(() => set_filter_category("unread"));
-        box.append(chip_unread);
+        var icon = new Gtk.Image.from_icon_name(icon_name);
+        icon.set_pixel_size(18);
+        content.append(icon);
 
-        chip_groups = new Gtk.Button.with_label("Grupos");
-        chip_groups.add_css_class("filter-chip");
-        chip_groups.clicked.connect(() => set_filter_category("groups"));
-        box.append(chip_groups);
+        var label = new Gtk.Label(label_text);
+        label.add_css_class("nav-bar-label");
+        label.set_ellipsize(Pango.EllipsizeMode.END);
+        content.append(label);
 
-        chip_channels = new Gtk.Button.with_label("Canales");
-        chip_channels.add_css_class("filter-chip");
-        chip_channels.clicked.connect(() => set_filter_category("channels"));
-        box.append(chip_channels);
+        btn.set_child(content);
+        btn.clicked.connect(() => set_filter_category(category));
+        return btn;
+    }
+
+    private Gtk.Box build_group_chips() {
+        group_chips_box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
+        group_chips_box.add_css_class("group-chips-box");
+        group_chips_box.set_visible(false);
+
+        group_chip_all = new Gtk.Button.with_label("Todos");
+        group_chip_all.add_css_class("group-chip");
+        group_chip_all.add_css_class("active");
+        group_chip_all.clicked.connect(() => set_group_subfilter("all"));
+        group_chips_box.append(group_chip_all);
+
+        group_chip_regular = new Gtk.Button.with_label("Grupos");
+        group_chip_regular.add_css_class("group-chip");
+        group_chip_regular.clicked.connect(() => set_group_subfilter("regular"));
+        group_chips_box.append(group_chip_regular);
+
+        group_chip_communities = new Gtk.Button.with_label("Comunidades");
+        group_chip_communities.add_css_class("group-chip");
+        group_chip_communities.clicked.connect(() => set_group_subfilter("communities"));
+        group_chips_box.append(group_chip_communities);
+
+        return group_chips_box;
+    }
+
+    private void set_group_subfilter(string subfilter) {
+        current_group_subfilter = subfilter;
+        group_chip_all.remove_css_class("active");
+        group_chip_regular.remove_css_class("active");
+        group_chip_communities.remove_css_class("active");
+
+        if (subfilter == "all") group_chip_all.add_css_class("active");
+        else if (subfilter == "regular") group_chip_regular.add_css_class("active");
+        else if (subfilter == "communities") group_chip_communities.add_css_class("active");
+
+        chat_list.invalidate_filter();
+    }
+
+    private Gtk.Box build_bottom_nav_bar() {
+        var box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
+        box.set_homogeneous(true);
+        box.add_css_class("bottom-nav-bar");
+
+        nav_all = create_nav_item("chat-message-new-symbolic", "Todos", "all");
+        nav_all.add_css_class("active");
+        box.append(nav_all);
+
+        nav_groups = create_nav_item("system-users-symbolic", "Grupos", "groups");
+        box.append(nav_groups);
+
+        nav_channels = create_nav_item("emblem-shared-symbolic", "Canales", "channels");
+        box.append(nav_channels);
 
         return box;
     }
 
     private void set_filter_category(string category) {
         current_filter_category = category;
-        chip_all.remove_css_class("active");
-        chip_unread.remove_css_class("active");
-        chip_groups.remove_css_class("active");
-        chip_channels.remove_css_class("active");
+        nav_all.remove_css_class("active");
+        nav_groups.remove_css_class("active");
+        nav_channels.remove_css_class("active");
 
-        if (category == "all") chip_all.add_css_class("active");
-        else if (category == "unread") chip_unread.add_css_class("active");
-        else if (category == "groups") chip_groups.add_css_class("active");
-        else if (category == "channels") chip_channels.add_css_class("active");
+        if (category == "all") nav_all.add_css_class("active");
+        else if (category == "groups") nav_groups.add_css_class("active");
+        else if (category == "channels") nav_channels.add_css_class("active");
+
+        if (group_chips_box != null) {
+            group_chips_box.set_visible(category == "groups");
+        }
 
         chat_list.invalidate_filter();
     }
@@ -507,14 +580,24 @@ public class MainWindow : Gtk.ApplicationWindow {
 
         var info = chat_row.get_chat_info();
 
-        // 1. Category filter
-        if (current_filter_category == "unread" && info.unread <= 0) {
+        // 1. Unread filter from top menu
+        if (filter_unread_only && info.unread <= 0) {
             return false;
         }
-        if (current_filter_category == "groups" && !info.is_group) {
-            return false;
-        }
-        if (current_filter_category == "channels") {
+
+        // 2. Bottom navigation category filter
+        if (current_filter_category == "groups") {
+            if (!info.is_group) {
+                return false;
+            }
+            bool is_community = info.is_parent || (info.linked_parent_jid != null && info.linked_parent_jid != "");
+            if (current_group_subfilter == "regular" && is_community) {
+                return false;
+            }
+            if (current_group_subfilter == "communities" && !is_community) {
+                return false;
+            }
+        } else if (current_filter_category == "channels") {
             bool is_channel = (info.jid != null && (info.jid.contains("@newsletter") || info.jid.contains("@broadcast")));
             if (!is_channel) {
                 return false;
@@ -804,6 +887,8 @@ public struct ChatInfo {
     public int64 last_ts;
     public int unread;
     public bool is_group;
+    public bool is_parent;
+    public string linked_parent_jid;
     public string last_msg_text;
     public string presence;
 }

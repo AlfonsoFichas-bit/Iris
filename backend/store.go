@@ -9,11 +9,13 @@ import (
 )
 
 type Chat struct {
-	JID     string `json:"jid"`
-	Name    string `json:"name"`
-	LastTS  int64  `json:"last_ts"`
-	Unread  int    `json:"unread"`
-	IsGroup bool   `json:"is_group"`
+	JID             string `json:"jid"`
+	Name            string `json:"name"`
+	LastTS          int64  `json:"last_ts"`
+	Unread          int    `json:"unread"`
+	IsGroup         bool   `json:"is_group"`
+	IsParent        bool   `json:"is_parent"`
+	LinkedParentJID string `json:"linked_parent_jid,omitempty"`
 }
 
 type Message struct {
@@ -52,7 +54,9 @@ func (s *AppStore) migrate() error {
 			name TEXT,
 			last_ts INTEGER,
 			unread INTEGER DEFAULT 0,
-			is_group INTEGER DEFAULT 0
+			is_group INTEGER DEFAULT 0,
+			is_parent INTEGER DEFAULT 0,
+			linked_parent_jid TEXT DEFAULT ''
 		);`,
 		`CREATE TABLE IF NOT EXISTS messages (
 			id TEXT,
@@ -89,6 +93,8 @@ func (s *AppStore) migrate() error {
 	for _, alt := range []string{
 		`ALTER TABLE messages ADD COLUMN media_path TEXT`,
 		`ALTER TABLE messages ADD COLUMN media_mime TEXT`,
+		`ALTER TABLE chats ADD COLUMN is_parent INTEGER DEFAULT 0`,
+		`ALTER TABLE chats ADD COLUMN linked_parent_jid TEXT DEFAULT ''`,
 	} {
 		_, _ = s.db.Exec(alt)
 	}
@@ -101,13 +107,15 @@ func (s *AppStore) migrate() error {
 }
 
 func (s *AppStore) UpsertChat(c Chat) error {
-	_, err := s.db.Exec(`INSERT INTO chats (jid,name,last_ts,unread,is_group) VALUES (?,?,?,?,?)
+	_, err := s.db.Exec(`INSERT INTO chats (jid,name,last_ts,unread,is_group,is_parent,linked_parent_jid) VALUES (?,?,?,?,?,?,?)
 		ON CONFLICT(jid) DO UPDATE SET
 		    name = CASE WHEN excluded.name != '' AND (excluded.is_group = 1 OR chats.is_group = 0 OR chats.name = '' OR chats.name IS NULL) THEN excluded.name ELSE chats.name END,
 		    last_ts = CASE WHEN excluded.last_ts > COALESCE(chats.last_ts, 0) THEN excluded.last_ts ELSE chats.last_ts END,
 		    unread = excluded.unread,
-		    is_group = CASE WHEN chats.is_group = 1 THEN 1 ELSE excluded.is_group END`,
-		c.JID, c.Name, c.LastTS, c.Unread, boolToInt(c.IsGroup))
+		    is_group = CASE WHEN chats.is_group = 1 THEN 1 ELSE excluded.is_group END,
+		    is_parent = CASE WHEN chats.is_parent = 1 OR excluded.is_parent = 1 THEN 1 ELSE 0 END,
+		    linked_parent_jid = CASE WHEN excluded.linked_parent_jid != '' THEN excluded.linked_parent_jid ELSE COALESCE(chats.linked_parent_jid, '') END`,
+		c.JID, c.Name, c.LastTS, c.Unread, boolToInt(c.IsGroup), boolToInt(c.IsParent), c.LinkedParentJID)
 	return err
 }
 
@@ -138,7 +146,7 @@ func (s *AppStore) InsertMessage(m Message) error {
 }
 
 func (s *AppStore) GetChats() ([]Chat, error) {
-	rows, err := s.db.Query(`SELECT jid,name,last_ts,unread,is_group FROM chats ORDER BY last_ts DESC`)
+	rows, err := s.db.Query(`SELECT jid,name,last_ts,unread,is_group,COALESCE(is_parent, 0),COALESCE(linked_parent_jid, '') FROM chats ORDER BY last_ts DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -146,11 +154,12 @@ func (s *AppStore) GetChats() ([]Chat, error) {
 	var chats []Chat
 	for rows.Next() {
 		var c Chat
-		var isGroup int
-		if err := rows.Scan(&c.JID, &c.Name, &c.LastTS, &c.Unread, &isGroup); err != nil {
+		var isGroup, isParent int
+		if err := rows.Scan(&c.JID, &c.Name, &c.LastTS, &c.Unread, &isGroup, &isParent, &c.LinkedParentJID); err != nil {
 			return nil, err
 		}
 		c.IsGroup = isGroup == 1
+		c.IsParent = isParent == 1
 		chats = append(chats, c)
 	}
 	return chats, nil
@@ -201,6 +210,8 @@ func (s *AppStore) GetChatsExtended() ([]ChatInfoExtended, error) {
 		       COALESCE(c.last_ts, 0) as last_ts,
 		       c.unread,
 		       c.is_group,
+		       COALESCE(c.is_parent, 0) as is_parent,
+		       COALESCE(c.linked_parent_jid, '') as linked_parent_jid,
 		       COALESCE(ct.avatar_path, '') as avatar_path,
 		       COALESCE((SELECT text FROM messages WHERE chat_jid=c.jid ORDER BY timestamp DESC LIMIT 1), '') as last_msg_text
 		FROM chats c
@@ -215,11 +226,12 @@ func (s *AppStore) GetChatsExtended() ([]ChatInfoExtended, error) {
 	var chats []ChatInfoExtended
 	for rows.Next() {
 		var c ChatInfoExtended
-		var isGroup int
-		if err := rows.Scan(&c.JID, &c.Name, &c.LastTS, &c.Unread, &isGroup, &c.AvatarPath, &c.LastMsgText); err != nil {
+		var isGroup, isParent int
+		if err := rows.Scan(&c.JID, &c.Name, &c.LastTS, &c.Unread, &isGroup, &isParent, &c.LinkedParentJID, &c.AvatarPath, &c.LastMsgText); err != nil {
 			return nil, err
 		}
 		c.IsGroup = isGroup == 1
+		c.IsParent = isParent == 1
 		chats = append(chats, c)
 	}
 	if chats == nil {

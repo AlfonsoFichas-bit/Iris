@@ -125,6 +125,8 @@ public class ChatManager : GLib.Object {
         chat.last_ts = obj.has_member("last_ts") ? obj.get_int_member("last_ts") : 0;
         chat.unread = obj.has_member("unread") ? (int)obj.get_int_member("unread") : 0;
         chat.is_group = obj.has_member("is_group") ? obj.get_boolean_member("is_group") : false;
+        chat.is_parent = obj.has_member("is_parent") ? obj.get_boolean_member("is_parent") : false;
+        chat.linked_parent_jid = obj.has_member("linked_parent_jid") ? obj.get_string_member("linked_parent_jid") : "";
         chat.last_msg_text = obj.has_member("last_msg_text") ? obj.get_string_member("last_msg_text") : "";
         chat.presence = obj.has_member("presence") ? obj.get_string_member("presence") : "";
         return chat;
