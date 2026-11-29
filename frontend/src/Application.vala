@@ -152,18 +152,20 @@ public class Application : Gtk.Application {
                 window.dark .chat-sidebar { background-color: #242424; border-right: 1px solid rgba(255,255,255,0.08); }
                 .chat-search { border-radius: 10px; padding: 6px 12px; margin: 8px 12px 6px 12px; background-color: #ffffff; border: 1px solid rgba(0,0,0,0.12); }
                 window.dark .chat-search { background-color: #1b1c1c; border: 1px solid #353535; color: #f0f0f0; }
-                .filter-chip { border-radius: 8px; padding: 4px 10px; font-size: 11.5px; border: none; background: transparent; color: #717579; }
+                .filter-chip { border-radius: 9999px; padding: 4px 12px; font-size: 11.5px; border: none; background: transparent; color: #717579; }
                 window.dark .filter-chip { color: #a0a0a0; }
                 .filter-chip.active { background-color: #ffffff; color: #181c1f; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
                 window.dark .filter-chip.active { background-color: #383838; color: #ffffff; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.3); }
                 .chat-list-row { border-radius: 8px; margin: 2px 4px; padding: 2px 4px; }
                 .chat-list-row:selected { background-color: #e5e8ed; color: #181c1f; }
                 window.dark .chat-list-row:selected { background-color: #383838; color: #f0f0f0; }
-                .unread-badge { background-color: #68b723; color: #ffffff; border-radius: 10px; padding: 2px 6px; font-size: 10.5px; font-weight: 700; min-width: 18px; }
+                .unread-badge { background-color: #68b723; color: #ffffff; border-radius: 9999px; padding: 0 5px; font-size: 11px; font-weight: 700; min-width: 20px; min-height: 20px; }
                 .avatar-image.circular, .avatar-picture.circular { border-radius: 50%; }
-                .messages-container { background-color: #fafafa; }
-                window.dark .messages-container { background-color: #1a1a1a; }
-                .message-bubble { border-radius: 12px; padding: 8px 12px; max-width: 72%; }
+                .messages-container { background-color: #f7f8f9; }
+                .messages-container viewport, .messages-container list { background-color: transparent; }
+                window.dark .messages-container { background-color: #131313; }
+                window.dark .messages-container viewport, window.dark .messages-container list { background-color: transparent; }
+                .message-bubble { border-radius: 12px; padding: 8px 12px; }
                 .message-incoming { background-color: #ffffff; color: #181c1f; border-bottom-left-radius: 4px; border: 1px solid rgba(0,0,0,0.07); }
                 window.dark .message-incoming { background-color: #333333; color: #f0f0f0; border-bottom-left-radius: 4px; border: 1px solid rgba(255,255,255,0.05); }
                 .message-outgoing { background-color: #68b723; color: #ffffff; border-bottom-right-radius: 4px; border: 1px solid #5aa01e; }
@@ -175,7 +177,7 @@ public class Application : Gtk.Application {
                 window.dark .composer-container { background-color: #1a1a1a; border-top: 1px solid rgba(255,255,255,0.08); }
                 .composer-entry { border-radius: 20px; padding: 8px 16px; background-color: #ffffff; border: 1px solid rgba(0,0,0,0.15); }
                 window.dark .composer-entry { background-color: #1e1e1e; border: 1px solid #353535; color: #f0f0f0; }
-                .send-button-circular { border-radius: 50%; background-color: #68b723; color: #ffffff; min-width: 38px; min-height: 38px; padding: 0; border: none; }
+                .send-button-circular { border-radius: 9999px; background-color: #68b723; color: #ffffff; min-width: 38px; min-height: 38px; padding: 0; border: none; }
                 .send-button-circular:hover { background-color: #5aa01e; }
             """;
             css_provider.load_from_data(embedded_css.data);

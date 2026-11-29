@@ -82,6 +82,7 @@ public class ChatListRow : Gtk.ListBoxRow {
         // Unread badge (initially hidden)
         unread_badge = new Gtk.Label("");
         unread_badge.set_halign(Gtk.Align.END);
+        unread_badge.set_valign(Gtk.Align.CENTER);
         unread_badge.add_css_class("unread-badge");
         unread_badge.set_visible(false);
         unread_badge.set_margin_top(2);

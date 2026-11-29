@@ -50,6 +50,7 @@ public class MainWindow : Gtk.ApplicationWindow {
 
     public MainWindow (Gtk.Application app) {
         GLib.Object (application: app, title: "Iris", default_width: 1000, default_height: 650);
+        set_size_request (640, 480);
 
         startup_time = GLib.get_real_time() / 1000000;
 
@@ -117,15 +118,13 @@ public class MainWindow : Gtk.ApplicationWindow {
         app_title.set_margin_end(6);
         left_header.pack_start(app_title);
 
-        var new_chat_btn = new Gtk.Button();
-        new_chat_btn.set_icon_name("list-add-symbolic");
-        new_chat_btn.add_css_class("flat");
-        new_chat_btn.set_tooltip_text("Nuevo chat");
-        left_header.pack_end(new_chat_btn);
-
         var menu_btn = new Gtk.MenuButton();
         menu_btn.set_icon_name("view-more-symbolic");
         menu_btn.add_css_class("flat");
+        menu_btn.add_css_class("circular");
+        menu_btn.set_valign(Gtk.Align.CENTER);
+        menu_btn.set_halign(Gtk.Align.CENTER);
+        menu_btn.set_size_request(34, 34);
         menu_btn.set_tooltip_text("Opciones");
 
         var menu_model = new GLib.Menu();
@@ -134,6 +133,16 @@ public class MainWindow : Gtk.ApplicationWindow {
         menu_model.append("Cerrar sesión", "app.logout");
         menu_btn.set_menu_model(menu_model);
         left_header.pack_end(menu_btn);
+
+        var new_chat_btn = new Gtk.Button();
+        new_chat_btn.set_icon_name("list-add-symbolic");
+        new_chat_btn.add_css_class("flat");
+        new_chat_btn.add_css_class("circular");
+        new_chat_btn.set_valign(Gtk.Align.CENTER);
+        new_chat_btn.set_halign(Gtk.Align.CENTER);
+        new_chat_btn.set_size_request(34, 34);
+        new_chat_btn.set_tooltip_text("Nuevo chat");
+        left_header.pack_end(new_chat_btn);
 
         // Right HeaderBar (Conversation)
         right_header = new Gtk.HeaderBar();
@@ -161,6 +170,9 @@ public class MainWindow : Gtk.ApplicationWindow {
         var name_row = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 4);
         conv_header_name = new Gtk.Label("");
         conv_header_name.add_css_class("conv-title-name");
+        conv_header_name.set_ellipsize(Pango.EllipsizeMode.END);
+        conv_header_name.set_max_width_chars(30);
+        conv_header_name.set_halign(Gtk.Align.START);
         name_row.append(conv_header_name);
 
         conv_verified_badge = new Gtk.Image.from_icon_name("emblem-default-symbolic");
@@ -171,6 +183,8 @@ public class MainWindow : Gtk.ApplicationWindow {
 
         conv_header_status = new Gtk.Label("● en línea");
         conv_header_status.set_halign(Gtk.Align.START);
+        conv_header_status.set_ellipsize(Pango.EllipsizeMode.END);
+        conv_header_status.set_max_width_chars(30);
         conv_header_status.add_css_class("conv-status-online");
         conv_header_status.add_css_class("caption");
         conv_meta_box.append(conv_header_status);
@@ -179,19 +193,27 @@ public class MainWindow : Gtk.ApplicationWindow {
         right_header.pack_start(conv_header_box);
 
         // Action buttons on right side of header
-        conv_search_btn = new Gtk.Button();
-        conv_search_btn.set_icon_name("edit-find-symbolic");
-        conv_search_btn.add_css_class("flat");
-        conv_search_btn.set_tooltip_text("Buscar en conversación");
-        conv_search_btn.set_visible(false);
-        right_header.pack_end(conv_search_btn);
-
         conv_info_btn = new Gtk.Button();
         conv_info_btn.set_icon_name("dialog-information-symbolic");
         conv_info_btn.add_css_class("flat");
+        conv_info_btn.add_css_class("circular");
+        conv_info_btn.set_valign(Gtk.Align.CENTER);
+        conv_info_btn.set_halign(Gtk.Align.CENTER);
+        conv_info_btn.set_size_request(34, 34);
         conv_info_btn.set_tooltip_text("Información del contacto");
         conv_info_btn.set_visible(false);
         right_header.pack_end(conv_info_btn);
+
+        conv_search_btn = new Gtk.Button();
+        conv_search_btn.set_icon_name("edit-find-symbolic");
+        conv_search_btn.add_css_class("flat");
+        conv_search_btn.add_css_class("circular");
+        conv_search_btn.set_valign(Gtk.Align.CENTER);
+        conv_search_btn.set_halign(Gtk.Align.CENTER);
+        conv_search_btn.set_size_request(34, 34);
+        conv_search_btn.set_tooltip_text("Buscar en conversación");
+        conv_search_btn.set_visible(false);
+        right_header.pack_end(conv_search_btn);
 
         chat_titlebar_box.append(left_header);
         chat_titlebar_box.append(right_header);
@@ -235,18 +257,30 @@ public class MainWindow : Gtk.ApplicationWindow {
         // Dual-pane layout (sidebar + conversation)
         chat_paned = new Gtk.Paned(Gtk.Orientation.HORIZONTAL);
         chat_paned.set_wide_handle(true);
+        chat_paned.set_resize_start_child(false);
+        chat_paned.set_resize_end_child(true);
+        chat_paned.set_shrink_start_child(false);
+        chat_paned.set_shrink_end_child(true);
+        chat_paned.set_position(320);
 
         // Keep left headerbar synchronized with paned divider position
         chat_paned.notify["position"].connect(() => {
             int pos = chat_paned.get_position();
-            if (pos >= 260) {
+            if (pos >= 240) {
+                left_header.set_size_request(pos, 48);
+            }
+        });
+
+        chat_paned.realize.connect(() => {
+            int pos = chat_paned.get_position();
+            if (pos >= 240) {
                 left_header.set_size_request(pos, 48);
             }
         });
 
         // Sidebar
         var sidebar = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        sidebar.set_size_request (320, -1);
+        sidebar.set_size_request (260, -1);
         sidebar.add_css_class ("sidebar");
         sidebar.add_css_class ("chat-sidebar");
 
@@ -677,6 +711,7 @@ public class MainWindow : Gtk.ApplicationWindow {
                     msg.id = obj.has_member("id") ? obj.get_string_member("id") : "";
                     msg.chat_jid = obj.has_member("chat_jid") ? obj.get_string_member("chat_jid") : "";
                     msg.sender = obj.has_member("sender") ? obj.get_string_member("sender") : "";
+                    msg.sender_name = obj.has_member("sender_name") ? obj.get_string_member("sender_name") : "";
                     msg.timestamp = obj.has_member("timestamp") ? obj.get_int_member("timestamp") : 0;
                     msg.text = obj.has_member("text") ? obj.get_string_member("text") : "";
                     msg.media_path = obj.has_member("media_path") ? obj.get_string_member("media_path") : "";
@@ -781,6 +816,7 @@ public struct MessageInfo {
     public string id;
     public string chat_jid;
     public string sender;
+    public string sender_name;
     public int64 timestamp;
     public string text;
     public string media_path;

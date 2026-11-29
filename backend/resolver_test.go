@@ -62,3 +62,31 @@ func TestContactResolver_FallbackScenarios(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "En Memoria", c.Name)
 }
+
+func TestContactResolver_ResolveSenderName(t *testing.T) {
+	tempDir := t.TempDir()
+	store, err := NewAppStore(tempDir)
+	require.NoError(t, err)
+	defer store.Close()
+
+	resolver := NewContactResolver(store, nil)
+	ctx := context.Background()
+
+	// Normalizes AD device suffix and uses pushName fallback, persisting if empty
+	name := resolver.ResolveSenderName(ctx, "5491144445555:12@s.whatsapp.net", "Ana")
+	assert.Equal(t, "Ana", name)
+
+	// Subsequent lookup without pushName resolves from persisted contact
+	resolverFresh := NewContactResolver(store, nil)
+	assert.Equal(t, "Ana", resolverFresh.ResolveSenderName(ctx, "5491144445555@s.whatsapp.net", ""))
+
+	// UpsertContactNameIfEmpty does not overwrite existing contact name
+	err = store.UpsertContactNameIfEmpty("5491144445555@s.whatsapp.net", "Otro Nombre")
+	require.NoError(t, err)
+	c, err := store.GetContact("5491144445555@s.whatsapp.net")
+	require.NoError(t, err)
+	assert.Equal(t, "Ana", c.Name)
+
+	// Fallback to formatted phone when no name or pushName exists
+	assert.Equal(t, "+5491166667777", resolverFresh.ResolveSenderName(ctx, "5491166667777@s.whatsapp.net", ""))
+}

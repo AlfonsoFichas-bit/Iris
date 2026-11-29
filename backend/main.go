@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -139,6 +140,22 @@ func (b *Backend) GetMessages(chatJID string, limit int, beforeID string) (strin
 	if err != nil {
 		return "[]", err
 	}
+	if strings.HasSuffix(chatJID, "@g.us") && b.resolver != nil {
+		ctx := context.Background()
+		resolved := make(map[string]string)
+		for i := range msgs {
+			if msgs[i].IsFromMe || msgs[i].Sender == "" {
+				continue
+			}
+			if name, ok := resolved[msgs[i].Sender]; ok {
+				msgs[i].SenderName = name
+				continue
+			}
+			name := b.resolver.ResolveSenderName(ctx, msgs[i].Sender, "")
+			resolved[msgs[i].Sender] = name
+			msgs[i].SenderName = name
+		}
+	}
 	out, _ := json.Marshal(msgs)
 	return string(out), nil
 }
@@ -231,6 +248,7 @@ func main() {
 	}
 
 	resolver := NewContactResolver(wa.appStore, wa)
+	wa.resolver = resolver
 	avatarService := NewAvatarService(wa, wa.appStore, dataDir)
 	wa.avatarService = avatarService
 

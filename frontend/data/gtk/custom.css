@@ -152,8 +152,8 @@ window.dark .chat-search {
 }
 
 .filter-chip {
-    border-radius: 8px;
-    padding: 4px 10px;
+    border-radius: 9999px;
+    padding: 4px 12px;
     font-size: 11.5px;
     font-weight: 500;
     border: none;
@@ -258,11 +258,12 @@ window.dark .chat-timestamp.timestamp-unread {
 .unread-badge {
     background-color: #68b723;
     color: #ffffff;
-    border-radius: 10px;
-    padding: 2px 6px;
-    font-size: 10.5px;
+    border-radius: 9999px;
+    padding: 0 5px;
+    font-size: 11px;
     font-weight: 700;
-    min-width: 18px;
+    min-width: 20px;
+    min-height: 20px;
 }
 
 .chat-list-row:selected .unread-badge {
@@ -287,11 +288,20 @@ window.dark .chat-timestamp.timestamp-unread {
     font-size: 1.1em;
     color: white;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    border-radius: 50%;
+    background-color: #383838;
+}
+
+window.dark .avatar-initials {
+    background-color: #383838;
+    color: #ffffff;
 }
 
 .avatar-fallback {
-    color: #717579;
-    opacity: 0.6;
+    color: #a0a0a0;
+    opacity: 0.8;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.08);
 }
 
 .avatar-image.circular,
@@ -308,11 +318,29 @@ window.dark .chat-timestamp.timestamp-unread {
    ============================================================================= */
 
 .messages-container {
-    background-color: #fafafa;
+    background-color: #f7f8f9;
+    background-image: url("iris-pattern-light.svg");
+    background-repeat: repeat;
+    background-size: 320px 320px;
+}
+
+.messages-container viewport,
+.messages-container list {
+    background-color: transparent;
+    background-image: none;
 }
 
 window.dark .messages-container {
-    background-color: #1a1a1a;
+    background-color: #131313;
+    background-image: url("iris-pattern-dark.svg");
+    background-repeat: repeat;
+    background-size: 320px 320px;
+}
+
+window.dark .messages-container viewport,
+window.dark .messages-container list {
+    background-color: transparent;
+    background-image: none;
 }
 
 .message-list {
@@ -340,7 +368,6 @@ window.dark .date-separator {
     padding: 8px 12px;
     font-size: 13.5px;
     line-height: 1.4;
-    max-width: 72%;
 }
 
 .message-incoming {
@@ -379,6 +406,27 @@ window.dark .message-incoming {
     font-weight: 700;
     margin-left: 4px;
 }
+
+.group-sender-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    margin-bottom: 2px;
+    margin-left: 2px;
+}
+
+.sender-color-0 { color: #26a269; }
+.sender-color-1 { color: #1c71d8; }
+.sender-color-2 { color: #a51d2d; }
+.sender-color-3 { color: #c64600; }
+.sender-color-4 { color: #813d9c; }
+.sender-color-5 { color: #b5835a; }
+
+window.dark .sender-color-0 { color: #57e389; }
+window.dark .sender-color-1 { color: #62a0ea; }
+window.dark .sender-color-2 { color: #f66151; }
+window.dark .sender-color-3 { color: #ffa348; }
+window.dark .sender-color-4 { color: #dc8add; }
+window.dark .sender-color-5 { color: #cdab8f; }
 
 /* Code Snippet Block */
 .code-snippet-box {
@@ -448,20 +496,45 @@ window.dark .composer-entry {
     box-shadow: 0 0 0 2px rgba(104, 183, 35, 0.3);
 }
 
-.composer-action-btn {
-    border-radius: 50%;
-    padding: 6px;
-    min-width: 32px;
-    min-height: 32px;
+button.circular {
+    border-radius: 9999px;
+    padding: 0;
+}
+
+.composer-action-btn,
+button.composer-action-btn {
+    border-radius: 9999px;
+    padding: 0;
+    min-width: 36px;
+    min-height: 36px;
     color: #717579;
+}
+
+button.composer-action-btn:hover {
+    border-radius: 9999px;
+    background-color: rgba(0, 0, 0, 0.06);
 }
 
 window.dark .composer-action-btn {
     color: #a0a0a0;
 }
 
-.send-button-circular {
-    border-radius: 50%;
+window.dark button.composer-action-btn:hover {
+    border-radius: 9999px;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+headerbar button.circular,
+headerbar button.flat.circular {
+    border-radius: 9999px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+}
+
+.send-button-circular,
+button.send-button-circular {
+    border-radius: 9999px;
     background-color: #68b723;
     color: #ffffff;
     min-width: 38px;

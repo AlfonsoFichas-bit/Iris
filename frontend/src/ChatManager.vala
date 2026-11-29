@@ -257,6 +257,7 @@ public class ChatManager : GLib.Object {
             msg.id = obj.has_member("id") ? obj.get_string_member("id") : "";
             msg.chat_jid = obj.has_member("chat_jid") ? obj.get_string_member("chat_jid") : "";
             msg.sender = obj.has_member("sender") ? obj.get_string_member("sender") : "";
+            msg.sender_name = obj.has_member("sender_name") ? obj.get_string_member("sender_name") : "";
             msg.timestamp = obj.has_member("timestamp") ? obj.get_int_member("timestamp") : 0;
             msg.text = obj.has_member("text") ? obj.get_string_member("text") : "";
             msg.media_path = obj.has_member("media_path") ? obj.get_string_member("media_path") : "";

@@ -17,7 +17,9 @@ public class ConversationWindow : Gtk.Box {
     private Gtk.Label attachment_preview_label;
     private string? _pending_media_path = null;
     private string _current_chat_jid = "";
+    private bool _current_is_group = false;
     private string _last_day_id = "";
+    private string _last_sender_id = "";
     private BackendProxy _backend;
 
     public signal void message_sent(string jid, string text);
@@ -68,6 +70,7 @@ public class ConversationWindow : Gtk.Box {
         var remove_attachment_button = new Gtk.Button();
         remove_attachment_button.set_icon_name("window-close-symbolic");
         remove_attachment_button.add_css_class("flat");
+        remove_attachment_button.add_css_class("circular");
         remove_attachment_button.set_tooltip_text("Quitar adjunto");
         remove_attachment_button.clicked.connect(() => {
             clear_pending_attachment();
@@ -88,7 +91,11 @@ public class ConversationWindow : Gtk.Box {
         var attach_button = new Gtk.Button();
         attach_button.set_icon_name("mail-attachment-symbolic");
         attach_button.add_css_class("flat");
+        attach_button.add_css_class("circular");
         attach_button.add_css_class("composer-action-btn");
+        attach_button.set_valign(Gtk.Align.CENTER);
+        attach_button.set_halign(Gtk.Align.CENTER);
+        attach_button.set_size_request(36, 36);
         attach_button.set_tooltip_text("Adjuntar archivo");
         composer_box.append(attach_button);
 
@@ -135,6 +142,7 @@ public class ConversationWindow : Gtk.Box {
         // Text entry
         composer_entry = new Gtk.Entry();
         composer_entry.set_hexpand(true);
+        composer_entry.set_width_chars(15);
         composer_entry.set_placeholder_text("Escribe un mensaje...");
         composer_entry.add_css_class("composer-entry");
         composer_entry.activate.connect(on_send_clicked);
@@ -144,7 +152,11 @@ public class ConversationWindow : Gtk.Box {
         var emoji_button = new Gtk.Button();
         emoji_button.set_icon_name("face-smile-symbolic");
         emoji_button.add_css_class("flat");
+        emoji_button.add_css_class("circular");
         emoji_button.add_css_class("composer-action-btn");
+        emoji_button.set_valign(Gtk.Align.CENTER);
+        emoji_button.set_halign(Gtk.Align.CENTER);
+        emoji_button.set_size_request(36, 36);
         emoji_button.set_tooltip_text("Emojis");
         composer_box.append(emoji_button);
 
@@ -152,13 +164,21 @@ public class ConversationWindow : Gtk.Box {
         var mic_button = new Gtk.Button();
         mic_button.set_icon_name("audio-input-microphone-symbolic");
         mic_button.add_css_class("flat");
+        mic_button.add_css_class("circular");
         mic_button.add_css_class("composer-action-btn");
+        mic_button.set_valign(Gtk.Align.CENTER);
+        mic_button.set_halign(Gtk.Align.CENTER);
+        mic_button.set_size_request(36, 36);
         mic_button.set_tooltip_text("Mensaje de voz");
         composer_box.append(mic_button);
 
         // Circular send button
         send_button = new Gtk.Button();
         send_button.add_css_class("send-button-circular");
+        send_button.add_css_class("circular");
+        send_button.set_valign(Gtk.Align.CENTER);
+        send_button.set_halign(Gtk.Align.CENTER);
+        send_button.set_size_request(38, 38);
         send_button.set_tooltip_text("Enviar");
         send_button.clicked.connect(on_send_clicked);
 
@@ -174,6 +194,7 @@ public class ConversationWindow : Gtk.Box {
     public void update_header(ChatInfo chat_info) {
         clear_pending_attachment();
         _current_chat_jid = chat_info.jid;
+        _current_is_group = chat_info.is_group;
     }
 
     public void set_typing(bool is_typing) {
@@ -207,6 +228,7 @@ public class ConversationWindow : Gtk.Box {
             string day_id = get_day_identifier(message.timestamp);
             if (day_id != _last_day_id) {
                 _last_day_id = day_id;
+                _last_sender_id = "";
                 var date_row = new Gtk.ListBoxRow();
                 date_row.set_selectable(false);
                 date_row.set_activatable(false);
@@ -233,6 +255,28 @@ public class ConversationWindow : Gtk.Box {
         message_box.set_margin_start(8);
         message_box.set_margin_end(8);
 
+        bool is_group_chat = _current_is_group || (message.chat_jid != null && message.chat_jid.has_suffix("@g.us"));
+        if (is_group_chat && !message.from_me) {
+            string sender_key = (message.sender != null) ? message.sender : "";
+            if (sender_key != _last_sender_id || _last_sender_id == "") {
+                string display_sender = (message.sender_name != null && message.sender_name != "")
+                    ? message.sender_name
+                    : format_sender_fallback(sender_key);
+                if (display_sender != "") {
+                    var sender_label = new Gtk.Label(display_sender);
+                    sender_label.set_halign(Gtk.Align.START);
+                    sender_label.set_ellipsize(Pango.EllipsizeMode.END);
+                    sender_label.set_max_width_chars(32);
+                    sender_label.add_css_class("group-sender-label");
+                    sender_label.add_css_class(get_sender_color_class(sender_key));
+                    message_box.append(sender_label);
+                }
+                _last_sender_id = sender_key;
+            }
+        } else if (message.from_me) {
+            _last_sender_id = "__me__";
+        }
+
         bool has_media = (message.media_path != null && message.media_path != "");
         bool is_sticker = has_media && (
             (message.media_mime != null && message.media_mime == "image/webp") ||
@@ -242,14 +286,30 @@ public class ConversationWindow : Gtk.Box {
         if (has_media) {
             var f = GLib.File.new_for_path(message.media_path);
             if (f.query_exists(null)) {
-                var media_picture = new Gtk.Picture.for_filename(message.media_path);
+                var media_picture = new Gtk.Picture();
                 media_picture.set_content_fit(Gtk.ContentFit.SCALE_DOWN);
                 media_picture.set_can_shrink(true);
 
                 if (is_sticker) {
+                    var anim_paintable = AnimatedWebpPaintable.try_from_file(message.media_path);
+                    if (anim_paintable != null) {
+                        media_picture.set_paintable(anim_paintable);
+                        media_picture.map.connect(() => {
+                            anim_paintable.start();
+                        });
+                        media_picture.unmap.connect(() => {
+                            anim_paintable.stop();
+                        });
+                        media_picture.destroy.connect(() => {
+                            anim_paintable.stop();
+                        });
+                    } else {
+                        media_picture.set_filename(message.media_path);
+                    }
                     media_picture.add_css_class("media-picture-sticker");
                     media_picture.set_size_request(160, 160);
                 } else {
+                    media_picture.set_filename(message.media_path);
                     media_picture.add_css_class("media-picture");
                     media_picture.set_size_request(260, 180);
                 }
@@ -274,6 +334,7 @@ public class ConversationWindow : Gtk.Box {
                 code_label.set_halign(Gtk.Align.START);
                 code_label.set_wrap(true);
                 code_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR);
+                code_label.set_natural_wrap_mode(Gtk.NaturalWrapMode.NONE);
                 code_label.set_selectable(true);
                 code_card.append(code_label);
                 message_box.append(code_card);
@@ -282,6 +343,7 @@ public class ConversationWindow : Gtk.Box {
                 content_label.set_halign(message.from_me ? Gtk.Align.END : Gtk.Align.START);
                 content_label.set_wrap(true);
                 content_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR);
+                content_label.set_natural_wrap_mode(Gtk.NaturalWrapMode.NONE);
                 content_label.set_selectable(true);
                 if (!is_sticker) {
                     content_label.add_css_class("message-bubble");
@@ -341,9 +403,29 @@ public class ConversationWindow : Gtk.Box {
 
     public void clear_messages() {
         _last_day_id = "";
+        _last_sender_id = "";
         while (message_list.get_first_child() != null) {
             message_list.remove(message_list.get_first_child());
         }
+    }
+
+    private string format_sender_fallback(string sender_jid) {
+        if (sender_jid == "") return "";
+        int at_idx = sender_jid.index_of("@");
+        string user_part = at_idx > 0 ? sender_jid.substring(0, at_idx) : sender_jid;
+        int colon_idx = user_part.index_of(":");
+        if (colon_idx > 0) {
+            user_part = user_part.substring(0, colon_idx);
+        }
+        if (user_part.length >= 10) {
+            return "+" + user_part;
+        }
+        return user_part;
+    }
+
+    private string get_sender_color_class(string sender_jid) {
+        uint hash = sender_jid.hash();
+        return "sender-color-%u".printf(hash % 6);
     }
 
     private void clear_pending_attachment() {

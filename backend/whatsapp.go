@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -28,6 +29,7 @@ type WhatsApp struct {
 	client        *whatsmeow.Client
 	qrPath        string
 	avatarService *AvatarService
+	resolver      *ContactResolver
 
 	OnQR              func(path string)
 	OnStateChanged    func(state string)
@@ -212,16 +214,23 @@ func (w *WhatsApp) SendMedia(chatJID, path, caption, mediaType string) (string, 
 			return "", err
 		}
 		stickerMime := "image/webp"
+		isAnimated, width, height := inspectWebP(data)
+		stickerMsg := &waE2E.StickerMessage{
+			URL:           proto.String(uploadResp.URL),
+			DirectPath:    proto.String(uploadResp.DirectPath),
+			MediaKey:      uploadResp.MediaKey,
+			FileEncSHA256: uploadResp.FileEncSHA256,
+			FileSHA256:    uploadResp.FileSHA256,
+			FileLength:    proto.Uint64(uint64(len(data))),
+			Mimetype:      proto.String(stickerMime),
+			IsAnimated:    proto.Bool(isAnimated),
+		}
+		if width > 0 && height > 0 {
+			stickerMsg.Width = proto.Uint32(width)
+			stickerMsg.Height = proto.Uint32(height)
+		}
 		msg = &waE2E.Message{
-			StickerMessage: &waE2E.StickerMessage{
-				URL:           proto.String(uploadResp.URL),
-				DirectPath:    proto.String(uploadResp.DirectPath),
-				MediaKey:      uploadResp.MediaKey,
-				FileEncSHA256: uploadResp.FileEncSHA256,
-				FileSHA256:    uploadResp.FileSHA256,
-				FileLength:    proto.Uint64(uint64(len(data))),
-				Mimetype:      proto.String(stickerMime),
-			},
+			StickerMessage: stickerMsg,
 		}
 		mime = stickerMime
 	default:
@@ -255,6 +264,9 @@ func (w *WhatsApp) MarkRead(chatJID string, ids []string) error {
 	jid, err := types.ParseJID(chatJID)
 	if err != nil {
 		return err
+	}
+	if len(ids) == 0 {
+		return w.appStore.MarkChatRead(chatJID)
 	}
 	msgIDs := make([]types.MessageID, 0, len(ids))
 	for _, id := range ids {
@@ -320,10 +332,14 @@ func (w *WhatsApp) eventHandler(evt any) {
 						text = *ev.Message.ExtendedTextMessage.Text
 					}
 				}
+				senderJID := ev.Info.Sender.ToNonAD().String()
+				if isGroup && !ev.Info.IsFromMe && ev.Info.PushName != "" {
+					_ = w.appStore.UpsertContactNameIfEmpty(senderJID, ev.Info.PushName)
+				}
 				_ = w.appStore.InsertMessage(Message{
 					ID:        string(ev.Info.ID),
 					ChatJID:   jidStr,
-					Sender:    ev.Info.Sender.String(),
+					Sender:    senderJID,
 					Timestamp: ev.Info.Timestamp.Unix(),
 					Text:      text,
 					IsFromMe:  ev.Info.IsFromMe,
@@ -365,26 +381,45 @@ func (w *WhatsApp) eventHandler(evt any) {
 			data, err := w.client.Download(context.Background(), str)
 			if err == nil {
 				mediaMime = str.GetMimetype()
+				if mediaMime == "" {
+					mediaMime = "image/webp"
+				}
 				ext := ".webp"
+				if str.GetIsLottie() || mediaMime == "application/was" {
+					ext = ".was"
+				}
 				mediaPath = filepath.Join(w.dataDir, "media", string(v.Info.ID)+ext)
 				_ = os.MkdirAll(filepath.Dir(mediaPath), 0700)
 				_ = os.WriteFile(mediaPath, data, 0600)
 			}
 		}
+		senderJID := v.Info.Sender.ToNonAD().String()
+		senderName := ""
+		if v.Info.IsGroup && !v.Info.IsFromMe {
+			if v.Info.PushName != "" {
+				_ = w.appStore.UpsertContactNameIfEmpty(senderJID, v.Info.PushName)
+			}
+			if w.resolver != nil {
+				senderName = w.resolver.ResolveSenderName(context.Background(), senderJID, v.Info.PushName)
+			} else if v.Info.PushName != "" {
+				senderName = v.Info.PushName
+			}
+		}
 		msg := Message{
-			ID:        string(v.Info.ID),
-			ChatJID:   v.Info.Chat.String(),
-			Sender:    v.Info.Sender.String(),
-			Timestamp: v.Info.Timestamp.Unix(),
-			Text:      text,
-			MediaPath: mediaPath,
-			MediaMime: mediaMime,
-			IsFromMe:  v.Info.IsFromMe,
+			ID:         string(v.Info.ID),
+			ChatJID:    v.Info.Chat.String(),
+			Sender:     senderJID,
+			SenderName: senderName,
+			Timestamp:  v.Info.Timestamp.Unix(),
+			Text:       text,
+			MediaPath:  mediaPath,
+			MediaMime:  mediaMime,
+			IsFromMe:   v.Info.IsFromMe,
 		}
 		_ = w.appStore.InsertMessage(msg)
 		// update chat
 		chatName := ""
-		if !v.Info.IsGroup && v.Info.PushName != "" {
+		if !v.Info.IsGroup && !v.Info.IsFromMe && v.Info.PushName != "" {
 			chatName = v.Info.PushName
 		}
 		_ = w.appStore.TouchChat(v.Info.Chat.String(), chatName, v.Info.Timestamp.Unix(), !v.Info.IsFromMe, v.Info.IsGroup)
@@ -393,4 +428,52 @@ func (w *WhatsApp) eventHandler(evt any) {
 			w.OnMessageReceived(string(b))
 		}
 	}
+}
+
+// inspectWebP parses a RIFF/WEBP container to detect animation and extract dimensions.
+func inspectWebP(data []byte) (isAnimated bool, width uint32, height uint32) {
+	if len(data) < 12 || string(data[0:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
+		return false, 0, 0
+	}
+
+	pos := 12
+	for pos+8 <= len(data) {
+		fourcc := string(data[pos : pos+4])
+		chunkSize := int(binary.LittleEndian.Uint32(data[pos+4 : pos+8]))
+		payloadStart := pos + 8
+		if chunkSize < 0 || payloadStart+chunkSize > len(data) {
+			break
+		}
+		payload := data[payloadStart : payloadStart+chunkSize]
+
+		switch fourcc {
+		case "VP8X":
+			if len(payload) >= 10 {
+				if (payload[0] & 0x02) != 0 {
+					isAnimated = true
+				}
+				width = (uint32(payload[4]) | uint32(payload[5])<<8 | uint32(payload[6])<<16) + 1
+				height = (uint32(payload[7]) | uint32(payload[8])<<8 | uint32(payload[9])<<16) + 1
+			}
+		case "ANIM":
+			isAnimated = true
+		case "VP8 ":
+			if width == 0 && len(payload) >= 10 && payload[3] == 0x9d && payload[4] == 0x01 && payload[5] == 0x2a {
+				width = uint32(binary.LittleEndian.Uint16(payload[6:8])) & 0x3fff
+				height = uint32(binary.LittleEndian.Uint16(payload[8:10])) & 0x3fff
+			}
+		case "VP8L":
+			if width == 0 && len(payload) >= 5 && payload[0] == 0x2f {
+				bits := binary.LittleEndian.Uint32(payload[1:5])
+				width = (bits & 0x3fff) + 1
+				height = ((bits >> 14) & 0x3fff) + 1
+			}
+		}
+
+		if isAnimated && width > 0 && height > 0 {
+			break
+		}
+		pos = payloadStart + chunkSize + (chunkSize & 1)
+	}
+	return isAnimated, width, height
 }

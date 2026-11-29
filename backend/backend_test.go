@@ -10,6 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
 )
 
 // =============================================================================
@@ -826,6 +830,70 @@ func TestAppStore_GetMessages_Limit(t *testing.T) {
 	assert.Len(t, msgs100, 20) // Should return all 20, not 100
 }
 
+func TestWhatsApp_EventHandler_PushNameNotOverwrittenWhenFromMe(t *testing.T) {
+	tmpDir := t.TempDir()
+	store, err := NewAppStore(tmpDir)
+	require.NoError(t, err)
+	defer store.Close()
+
+	wa := &WhatsApp{appStore: store}
+
+	contactJID := parseJID("1234567890@s.whatsapp.net")
+	myJID := parseJID("9876543210@s.whatsapp.net")
+
+	// 1. Simular mensaje saliente (IsFromMe = true con PushName del usuario)
+	outgoingEvt := &events.Message{
+		Info: types.MessageInfo{
+			ID: "msg-out-1",
+			MessageSource: types.MessageSource{
+				Chat:     contactJID,
+				Sender:   myJID,
+				IsFromMe: true,
+				IsGroup:  false,
+			},
+			PushName:  "MyOwnProfileName",
+			Timestamp: time.Now(),
+		},
+		Message: &waE2E.Message{
+			Conversation: proto.String("Hola"),
+		},
+	}
+
+	wa.eventHandler(outgoingEvt)
+
+	chats, err := store.GetChats()
+	require.NoError(t, err)
+	require.Len(t, chats, 1)
+	assert.Equal(t, contactJID.String(), chats[0].JID)
+	// El nombre del chat NO debe ser el PushName del propio usuario
+	assert.Empty(t, chats[0].Name, "Chat name should remain empty on outgoing message, not overwritten with user's push name")
+
+	// 2. Simular mensaje entrante (IsFromMe = false con PushName del contacto)
+	incomingEvt := &events.Message{
+		Info: types.MessageInfo{
+			ID: "msg-in-1",
+			MessageSource: types.MessageSource{
+				Chat:     contactJID,
+				Sender:   contactJID,
+				IsFromMe: false,
+				IsGroup:  false,
+			},
+			PushName:  "Alice",
+			Timestamp: time.Now(),
+		},
+		Message: &waE2E.Message{
+			Conversation: proto.String("Hola!"),
+		},
+	}
+
+	wa.eventHandler(incomingEvt)
+
+	chats, err = store.GetChats()
+	require.NoError(t, err)
+	require.Len(t, chats, 1)
+	assert.Equal(t, "Alice", chats[0].Name, "Chat name should be updated to contact's push name on incoming message")
+}
+
 // =============================================================================
 // BENCHMARKS
 // =============================================================================
@@ -848,4 +916,38 @@ func BenchmarkRateLimiter_Allow(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		rl.Allow("key")
 	}
+}
+
+func TestInspectWebP(t *testing.T) {
+	// Animated VP8X (512x512, animation flag 0x02)
+	vp8xAnim := []byte{
+		'R', 'I', 'F', 'F', 22, 0, 0, 0, 'W', 'E', 'B', 'P',
+		'V', 'P', '8', 'X', 10, 0, 0, 0,
+		0x02, 0, 0, 0, // flags: animated
+		0xff, 0x01, 0x00, // width - 1 = 511 => 512
+		0xff, 0x01, 0x00, // height - 1 = 511 => 512
+	}
+	anim, w, h := inspectWebP(vp8xAnim)
+	assert.True(t, anim)
+	assert.Equal(t, uint32(512), w)
+	assert.Equal(t, uint32(512), h)
+
+	// Static VP8X (256x128, no animation flag)
+	vp8xStatic := []byte{
+		'R', 'I', 'F', 'F', 22, 0, 0, 0, 'W', 'E', 'B', 'P',
+		'V', 'P', '8', 'X', 10, 0, 0, 0,
+		0x10, 0, 0, 0, // flags: alpha only
+		0xff, 0x00, 0x00, // 256
+		0x7f, 0x00, 0x00, // 128
+	}
+	anim, w, h = inspectWebP(vp8xStatic)
+	assert.False(t, anim)
+	assert.Equal(t, uint32(256), w)
+	assert.Equal(t, uint32(128), h)
+
+	// Invalid / non-WebP data
+	anim, w, h = inspectWebP([]byte("not a webp"))
+	assert.False(t, anim)
+	assert.Equal(t, uint32(0), w)
+	assert.Equal(t, uint32(0), h)
 }

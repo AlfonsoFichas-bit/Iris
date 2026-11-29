@@ -17,14 +17,15 @@ type Chat struct {
 }
 
 type Message struct {
-	ID        string `json:"id"`
-	ChatJID   string `json:"chat_jid"`
-	Sender    string `json:"sender"`
-	Timestamp int64  `json:"timestamp"`
-	Text      string `json:"text"`
-	MediaPath string `json:"media_path"`
-	MediaMime string `json:"media_mime"`
-	IsFromMe  bool   `json:"is_from_me"`
+	ID         string `json:"id"`
+	ChatJID    string `json:"chat_jid"`
+	Sender     string `json:"sender"`
+	SenderName string `json:"sender_name,omitempty"`
+	Timestamp  int64  `json:"timestamp"`
+	Text       string `json:"text"`
+	MediaPath  string `json:"media_path"`
+	MediaMime  string `json:"media_mime"`
+	IsFromMe   bool   `json:"is_from_me"`
 }
 
 type AppStore struct {
@@ -102,7 +103,7 @@ func (s *AppStore) migrate() error {
 func (s *AppStore) UpsertChat(c Chat) error {
 	_, err := s.db.Exec(`INSERT INTO chats (jid,name,last_ts,unread,is_group) VALUES (?,?,?,?,?)
 		ON CONFLICT(jid) DO UPDATE SET
-		    name = CASE WHEN excluded.name != '' AND (chats.is_group = 0 OR chats.name = '' OR chats.name IS NULL) THEN excluded.name ELSE chats.name END,
+		    name = CASE WHEN excluded.name != '' AND (excluded.is_group = 1 OR chats.is_group = 0 OR chats.name = '' OR chats.name IS NULL) THEN excluded.name ELSE chats.name END,
 		    last_ts = CASE WHEN excluded.last_ts > COALESCE(chats.last_ts, 0) THEN excluded.last_ts ELSE chats.last_ts END,
 		    unread = excluded.unread,
 		    is_group = CASE WHEN chats.is_group = 1 THEN 1 ELSE excluded.is_group END`,
@@ -192,7 +193,11 @@ func (s *AppStore) GetChatsJSON() (string, error) {
 func (s *AppStore) GetChatsExtended() ([]ChatInfoExtended, error) {
 	query := `
 		SELECT c.jid,
-		       CASE WHEN c.name != '' THEN c.name ELSE COALESCE(ct.name, '') END as name,
+		       CASE 
+		           WHEN c.is_group = 1 AND ct.name != '' AND ct.name IS NOT NULL THEN ct.name
+		           WHEN c.name != '' THEN c.name 
+		           ELSE COALESCE(ct.name, '') 
+		       END as name,
 		       COALESCE(c.last_ts, 0) as last_ts,
 		       c.unread,
 		       c.is_group,
@@ -251,6 +256,20 @@ func (s *AppStore) UpsertContact(c Contact) error {
 		    picture_id=excluded.picture_id,
 		    updated_at=excluded.updated_at`,
 		c.JID, c.Name, c.AvatarPath, c.PictureID)
+	return err
+}
+
+// UpsertContactNameIfEmpty guarda el nombre del contacto solo si aún no tiene uno guardado.
+func (s *AppStore) UpsertContactNameIfEmpty(jid, name string) error {
+	if jid == "" || name == "" {
+		return nil
+	}
+	_, err := s.db.Exec(`INSERT INTO contacts (jid, name, avatar_path, picture_id, updated_at)
+		VALUES (?, ?, '', '', strftime('%s', 'now'))
+		ON CONFLICT(jid) DO UPDATE SET
+		    name = CASE WHEN contacts.name IS NULL OR contacts.name = '' THEN excluded.name ELSE contacts.name END,
+		    updated_at = strftime('%s', 'now')`,
+		jid, name)
 	return err
 }
 

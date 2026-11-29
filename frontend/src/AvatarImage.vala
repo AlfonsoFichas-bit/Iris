@@ -48,6 +48,23 @@ public class AvatarImage : Gtk.Box {
         _show_fallback();
     }
 
+    public override void snapshot (Gtk.Snapshot snapshot) {
+        float w = (float) get_width ();
+        float h = (float) get_height ();
+        if (w > 0 && h > 0) {
+            float radius = (w < h ? w : h) / 2.0f;
+            var rect = Graphene.Rect ();
+            rect.init (0, 0, w, h);
+            var rrect = Gsk.RoundedRect ();
+            rrect.init_from_rect (rect, radius);
+            snapshot.push_rounded_clip (rrect);
+            base.snapshot (snapshot);
+            snapshot.pop ();
+        } else {
+            base.snapshot (snapshot);
+        }
+    }
+
     public void set_size(int size) {
         _size = size;
         set_size_request(size, size);

@@ -46,10 +46,47 @@ func (r *ContactResolver) ResolveChatName(ctx context.Context, chatJID string) s
 	}
 
 	parsedJID, parseErr := types.ParseJID(chatJID)
+	if parseErr != nil {
+		return formatJIDForDisplay(chatJID)
+	}
 
-	// Fallback a ContactStore de whatsmeow si no es un grupo
-	if parseErr == nil && r.wa != nil && r.wa.client != nil && r.wa.client.Store != nil && r.wa.client.Store.Contacts != nil {
-		contactInfo, err := r.wa.client.Store.Contacts.GetContact(ctx, parsedJID)
+	// Si es un grupo (@g.us), programar consulta en background
+	if parsedJID.Server == types.GroupServer {
+		if r.wa != nil && r.wa.client != nil {
+			go func(gj types.JID, cjid string) {
+				groupInfo, err := r.wa.client.GetGroupInfo(context.Background(), gj)
+				if err == nil && groupInfo != nil && groupInfo.Name != "" {
+					r.UpsertContact(Contact{JID: cjid, Name: groupInfo.Name})
+					if r.store != nil {
+						_ = r.store.UpsertChat(Chat{JID: cjid, Name: groupInfo.Name, IsGroup: true})
+					}
+				}
+			}(parsedJID, chatJID)
+		}
+		return formatJIDForDisplay(chatJID)
+	}
+
+	// Para contactos individuales: resolver LID a Phone Number si es necesario
+	lookupJID := parsedJID
+	if lookupJID.Server == types.HiddenUserServer && r.wa != nil && r.wa.client != nil && r.wa.client.Store != nil {
+		if altJID, _ := r.wa.client.Store.GetAltJID(ctx, lookupJID); !altJID.IsEmpty() {
+			lookupJID = altJID
+		}
+	}
+
+	// Verificar si es el propio usuario (chat consigo mismo)
+	if r.wa != nil && r.wa.client != nil && r.wa.client.Store != nil && r.wa.client.Store.ID != nil {
+		if lookupJID.User == r.wa.client.Store.ID.User {
+			name := "Tú"
+			c := Contact{JID: chatJID, Name: name}
+			r.UpsertContact(c)
+			return name
+		}
+	}
+
+	// Fallback a ContactStore de whatsmeow
+	if r.wa != nil && r.wa.client != nil && r.wa.client.Store != nil && r.wa.client.Store.Contacts != nil {
+		contactInfo, err := r.wa.client.Store.Contacts.GetContact(ctx, lookupJID)
 		if err == nil && contactInfo.Found {
 			name := contactInfo.FullName
 			if name == "" {
@@ -67,27 +104,103 @@ func (r *ContactResolver) ResolveChatName(ctx context.Context, chatJID string) s
 				return name
 			}
 		}
+	}
 
-		// Fallback para grupos: si es un grupo (@g.us), programar consulta en background
-		// para no bloquear la llamada D-Bus de listado de chats con latencia de red.
-		if parsedJID.Server == types.GroupServer {
-			go func(gj types.JID, cjid string) {
-				if r.wa == nil || r.wa.client == nil {
-					return
-				}
-				groupInfo, err := r.wa.client.GetGroupInfo(context.Background(), gj)
-				if err == nil && groupInfo != nil && groupInfo.Name != "" {
-					r.UpsertContact(Contact{JID: cjid, Name: groupInfo.Name})
-					if r.store != nil {
-						_ = r.store.UpsertChat(Chat{JID: cjid, Name: groupInfo.Name, IsGroup: true})
-					}
-				}
-			}(parsedJID, chatJID)
+	// Fallback final: JID formateado (usando lookupJID si se resolvió desde LID)
+	return formatJIDForDisplay(lookupJID.String())
+}
+
+// ResolveSenderName resuelve el nombre legible de un remitente (por ejemplo en grupos),
+// normalizando el JID sin dispositivo, consultando contactos/LID y usando pushName como respaldo.
+func (r *ContactResolver) ResolveSenderName(ctx context.Context, senderJID string, pushName string) string {
+	if senderJID == "" {
+		return ""
+	}
+
+	normalized := senderJID
+	parsedJID, parseErr := types.ParseJID(senderJID)
+	if parseErr == nil {
+		parsedJID = parsedJID.ToNonAD()
+		normalized = parsedJID.String()
+	}
+
+	r.mu.RLock()
+	if c, ok := r.contact[normalized]; ok && c.Name != "" {
+		r.mu.RUnlock()
+		return c.Name
+	}
+	r.mu.RUnlock()
+
+	if r.store != nil {
+		if c, err := r.store.GetContact(normalized); err == nil && c.Name != "" {
+			r.mu.Lock()
+			r.contact[normalized] = c
+			r.mu.Unlock()
+			return c.Name
 		}
 	}
 
-	// Fallback final: JID formateado
-	return formatJIDForDisplay(chatJID)
+	if parseErr != nil {
+		if pushName != "" {
+			return pushName
+		}
+		return formatJIDForDisplay(senderJID)
+	}
+
+	lookupJID := parsedJID
+	if lookupJID.Server == types.HiddenUserServer && r.wa != nil && r.wa.client != nil && r.wa.client.Store != nil {
+		if altJID, _ := r.wa.client.Store.GetAltJID(ctx, lookupJID); !altJID.IsEmpty() {
+			lookupJID = altJID.ToNonAD()
+		}
+	}
+
+	if r.wa != nil && r.wa.client != nil && r.wa.client.Store != nil && r.wa.client.Store.ID != nil {
+		if lookupJID.User == r.wa.client.Store.ID.User {
+			return "Tú"
+		}
+	}
+
+	if r.wa != nil && r.wa.client != nil && r.wa.client.Store != nil && r.wa.client.Store.Contacts != nil {
+		for _, candidate := range []types.JID{lookupJID, parsedJID} {
+			contactInfo, err := r.wa.client.Store.Contacts.GetContact(ctx, candidate)
+			if err == nil && contactInfo.Found {
+				name := contactInfo.FullName
+				if name == "" {
+					name = contactInfo.FirstName
+				}
+				if name == "" {
+					name = contactInfo.PushName
+				}
+				if name == "" {
+					name = contactInfo.BusinessName
+				}
+				if name != "" {
+					if r.store != nil {
+						_ = r.store.UpsertContactNameIfEmpty(normalized, name)
+					}
+					r.mu.Lock()
+					r.contact[normalized] = Contact{JID: normalized, Name: name}
+					r.mu.Unlock()
+					return name
+				}
+			}
+			if lookupJID.String() == parsedJID.String() {
+				break
+			}
+		}
+	}
+
+	if pushName != "" {
+		if r.store != nil {
+			_ = r.store.UpsertContactNameIfEmpty(normalized, pushName)
+		}
+		r.mu.Lock()
+		r.contact[normalized] = Contact{JID: normalized, Name: pushName}
+		r.mu.Unlock()
+		return pushName
+	}
+
+	return formatJIDForDisplay(lookupJID.String())
 }
 
 // formatJIDForDisplay formatea un JID para exhibición cuando no hay nombre disponible
